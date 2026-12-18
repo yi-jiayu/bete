@@ -66,6 +66,10 @@ Then open http://localhost:8080/recap. The server binds to `localhost` when
 * Install `mockgen` binary to `bin/mockgen`: `GOBIN=$PWD/bin go install github.com/golang/mock/mockgen`
 * Generate mocks: `go generate`
 
+### Deploying
+
+See [DEPLOY.md](DEPLOY.md).
+
 ### Database migrations
 
 * Install `migrate` binary to `bin/migrate`: `GOBIN=$PWD/bin go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate`
