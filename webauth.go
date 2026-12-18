@@ -86,12 +86,20 @@ func (k *HTTPKeySet) fetch(ctx context.Context, now time.Time) error {
 	if resp.StatusCode != http.StatusOK {
 		return errors.Errorf("fetching jwks: unexpected status %d", resp.StatusCode)
 	}
-	var set jose.JSONWebKeySet
+	// Telegram's JWKS can hold keys of types go-jose doesn't support, such as
+	// secp256k1. Decoding the whole set would fail on them, so skip those keys.
+	var set struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&set); err != nil {
 		return errors.Wrap(err, "error decoding jwks")
 	}
 	keys := make(map[string]jose.JSONWebKey, len(set.Keys))
-	for _, key := range set.Keys {
+	for _, raw := range set.Keys {
+		var key jose.JSONWebKey
+		if err := json.Unmarshal(raw, &key); err != nil {
+			continue
+		}
 		keys[key.KeyID] = key
 	}
 	k.keys = keys

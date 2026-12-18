@@ -246,3 +246,20 @@ func TestSessions(t *testing.T) {
 		assert.Equal(t, -1, w.Result().Cookies()[0].MaxAge)
 	})
 }
+
+func TestHTTPKeySet_SkipsUnsupportedKeys(t *testing.T) {
+	signer := newTokenSigner(t, "k1")
+	good, err := json.Marshal(signer.keys()["k1"])
+	require.NoError(t, err)
+	unsupported := `{"kty":"EC","crv":"secp256k1","kid":"k2","alg":"ES256K","x":"AQ","y":"AQ"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"keys":[%s,%s]}`, unsupported, good)
+	}))
+	defer srv.Close()
+	ks := &HTTPKeySet{URL: srv.URL, Client: srv.Client(), Clock: &fixedClock{t: time.Now()}, TTL: time.Hour, MinRefetch: time.Minute}
+
+	_, err = ks.Key(context.Background(), "k1")
+	assert.NoError(t, err)
+	_, err = ks.Key(context.Background(), "k2")
+	assert.Error(t, err)
+}
