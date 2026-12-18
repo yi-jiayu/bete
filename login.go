@@ -25,7 +25,7 @@ type LoginMethod interface {
 var telegramLoginTemplate = template.Must(template.New("telegram_login").Parse(`<form id="telegram-login" method="post" action="/recap/login">
   <input type="hidden" name="id_token" id="telegram-id-token">
 </form>
-<button type="button" id="telegram-login-button">Sign In with Telegram</button>
+<button type="button" class="tg-auth-button" id="telegram-login-button">Sign In with Telegram</button>
 <p id="telegram-login-error" role="alert" hidden></p>
 <script async src="https://oauth.telegram.org/js/telegram-login.js?6"></script>
 <script>

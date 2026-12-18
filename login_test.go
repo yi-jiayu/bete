@@ -42,6 +42,7 @@ func TestTelegramLogin(t *testing.T) {
 		assert.Contains(t, string(form), `action="/recap/login"`)
 		assert.Regexp(t, `client_id:\s+123456\s*,`, string(form))
 		assert.Contains(t, string(form), `https://oauth.telegram.org/js/telegram-login.js`)
+		assert.Contains(t, string(form), `class="tg-auth-button"`)
 	})
 	t.Run("a nonce from the form logs in", func(t *testing.T) {
 		form, err := l.LoginForm(httptest.NewRequest("GET", "/recap", nil))
