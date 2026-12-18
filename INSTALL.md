@@ -68,7 +68,11 @@ DATAMALL_ACCOUNT_KEY=
 SENTRY_DSN=
 STREET_VIEW_STATIC_API_KEY=
 TELEGRAM_BOT_TOKEN=
+ENVIRONMENT=production
+HOST=localhost
 ```
+
+For the `/recap` page's Telegram login, open the @BotFather mini app, choose the bot, then **Login Widget**, and add `https://bete.jiayu.io` to **Allowed URLs**.
 
 7. Seed database
 

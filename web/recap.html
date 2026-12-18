@@ -1,0 +1,249 @@
+{{ define "head" }}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Eta Bot recap</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --baseline: #c2c2c2;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --series-5: #ee7fac;
+    --series-other: #a3a3a3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #191919;
+      --text: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --baseline: #474747;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --series-4: #d28e05;
+      --series-5: #e24d8b;
+      --series-other: #707070;
+    }
+  }
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: var(--surface); color: var(--text); }
+  h1 { margin-bottom: 0; }
+  h2 { margin-top: 2rem; }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+  .muted { color: var(--text-secondary); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .stat b { display: block; font-size: 2rem; line-height: 1.1; }
+  .stat small { display: block; color: var(--text-secondary); }
+  .error { color: #c33; }
+  form.logout { margin-top: 3rem; }
+
+  .s0 { background: var(--series-1); } .s1 { background: var(--series-2); } .s2 { background: var(--series-3); }
+  .s3 { background: var(--series-4); } .s4 { background: var(--series-5); } .other { background: var(--series-other); }
+
+  ul.stops { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .25rem; }
+  button.stop { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; font: inherit; color: var(--text);
+    background: none; border: 1px solid var(--grid); border-radius: 6px; padding: .35rem .6rem; cursor: pointer; }
+  button.stop[aria-pressed="false"] { opacity: .45; }
+  button.stop:hover { border-color: var(--baseline); }
+  .swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+
+  .plot { position: relative; height: 128px; display: flex; border-bottom: 1px solid var(--baseline); margin-top: 1.25rem; }
+  .plot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid var(--grid); }
+  .ymax { position: absolute; top: -1.2rem; left: 0; font-size: .7rem; color: var(--text-secondary); }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; outline-offset: -2px; }
+  .col:hover .seg, .col:focus-visible .seg { filter: brightness(1.12); }
+  .seg { width: min(24px, 80%); flex: none; }
+  .seg.top { border-radius: 4px 4px 0 0; }
+  .labels { display: flex; font-size: .7rem; color: var(--text-secondary); }
+  .labels span { flex: 1; text-align: center; overflow: hidden; }
+
+  #tip { position: fixed; z-index: 10; pointer-events: none; display: none; background: var(--surface); color: var(--text);
+    border: 1px solid var(--baseline); border-radius: 6px; padding: .4rem .6rem; font-size: .85rem; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  #tip .head { color: var(--text-secondary); margin-bottom: .2rem; }
+  #tip .row { display: flex; align-items: center; gap: .5rem; }
+  #tip .key { width: 12px; height: 3px; border-radius: 2px; }
+  #tip .row b { min-width: 1.5rem; text-align: right; }
+</style>
+</head>
+<body>
+{{ end }}
+
+{{ define "login" }}{{ template "head" }}
+<h1>Your Bus Eta Bot recap</h1>
+<p class="muted">Log in to see your own bus-waiting year.</p>
+{{ with .Error }}<p class="error">{{ . }}</p>{{ end }}
+{{ .Form }}
+</body>
+</html>
+{{ end }}
+
+{{ define "recap" }}{{ template "head" }}
+<h1>Your {{ .Year }} on Bus Eta Bot</h1>
+{{ if eq .Waits 0 }}
+<p>No bus waits recorded for {{ .Year }}.</p>
+{{ else }}
+<div class="stats">
+  <div class="stat"><b>{{ .Waits }}</b>waits for a bus<small>{{ .Ranks.Waits }}</small></div>
+  <div class="stat"><b>{{ .ActiveDays }}</b>days you used Bus Eta Bot<small>{{ .Ranks.ActiveDays }}</small></div>
+  <div class="stat"><b>{{ .DistinctStops }}</b>different stops<small>{{ .Ranks.DistinctStops }}</small></div>
+  <div class="stat"><b>{{ .SingleCheckWaits }}</b>waits with a single check</div>
+</div>
+<p>
+  Between {{ .FirstSeen.Format "2 Jan" }} and {{ .LastSeen.Format "2 Jan" }} you checked arrivals {{ .Checks }} times.
+  You refresh {{ printf "%.1f" .AvgRefreshesPerWait }} times per wait on average.
+</p>
+
+<h2>Your top stops</h2>
+<p class="muted">Click a stop to see only that stop in the charts below. Click it again to see all stops.</p>
+<ul class="stops">
+{{ range $i, $s := .TopStops }}
+  <li><button type="button" class="stop" data-slice="{{ $i }}" aria-pressed="true">
+    <span class="swatch s{{ $i }}"></span>
+    <span><b>{{ if $s.Description }}{{ $s.Description }}{{ else }}{{ $s.StopID }}{{ end }}</b>
+      <span class="muted">{{ with $s.RoadName }}{{ . }}, {{ end }}{{ $s.StopID }} &mdash; {{ $s.Waits }} waits</span></span>
+  </button></li>
+{{ end }}
+{{ if .OtherStops.Waits }}
+  <li><button type="button" class="stop" data-slice="{{ len .TopStops }}" aria-pressed="true">
+    <span class="swatch other"></span>
+    <span><b>{{ .OtherStops.Description }}</b> <span class="muted">&mdash; {{ .OtherStops.Waits }} waits</span></span>
+  </button></li>
+{{ end }}
+</ul>
+
+<h2>When you ride</h2>
+{{ if ge .PeakHour 0 }}<p>Your peak hour is <b>{{ printf "%02d" .PeakHour }}:00</b>.
+  Your busiest day was <b>{{ .BusiestDay.Format "Mon 2 Jan" }}</b> with {{ .BusiestDayWaits }} waits.</p>{{ end }}
+
+<div id="charts"></div>
+<div id="tip" role="tooltip"></div>
+
+{{ with .LongestWait }}
+<h2>Your longest wait</h2>
+<p>On {{ .Start.Format "Mon 2 Jan" }} you checked <b>{{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}</b>
+  {{ .Events }} time{{ if ne .Events 1 }}s{{ end }}{{ if gt .Events 1 }} over {{ .Duration }}{{ end }}.</p>
+{{ end }}
+
+<script>
+(function () {
+  var data = {{ .ChartData }};
+  var PLOT = 128, GAP = 2;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('button.stop'));
+  var tip = document.getElementById('tip');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text != null) { e.textContent = text; }
+    return e;
+  }
+  function colorClass(i) { return data.stops[i].other ? 'other' : 's' + i; }
+  // The charts show either every stop, stacked, or only one stop.
+  var only = null;
+  function selected() {
+    if (only !== null) { return [only]; }
+    return data.stops.map(function (_, i) { return i; });
+  }
+
+  function showTip(col, def, j, sel) {
+    tip.textContent = '';
+    var total = 0;
+    sel.forEach(function (i) { total += data.stops[i][def.key][j]; });
+    tip.appendChild(el('div', 'head', def.names[j] + ' \u00b7 ' + total + ' waits'));
+    sel.slice().reverse().forEach(function (i) {
+      var n = data.stops[i][def.key][j];
+      if (n === 0) { return; }
+      var row = el('div', 'row');
+      row.appendChild(el('span', 'key ' + colorClass(i)));
+      row.appendChild(el('b', null, String(n)));
+      row.appendChild(el('span', 'muted', data.stops[i].name));
+      tip.appendChild(row);
+    });
+    tip.style.display = 'block';
+    var r = col.getBoundingClientRect();
+    var left = Math.min(Math.max(4, r.left + r.width / 2 - tip.offsetWidth / 2), window.innerWidth - tip.offsetWidth - 4);
+    var top = r.top - tip.offsetHeight - 6;
+    tip.style.left = left + 'px';
+    tip.style.top = (top < 4 ? r.bottom + 6 : top) + 'px';
+  }
+  function hideTip() { tip.style.display = 'none'; }
+
+  var charts = data.charts.map(function (def) {
+    var section = el('section');
+    section.appendChild(el('h3', null, def.title));
+    var plot = el('div', 'plot');
+    var ymax = el('span', 'ymax');
+    plot.appendChild(ymax);
+    var cols = def.labels.map(function () {
+      var col = el('div', 'col');
+      col.tabIndex = 0;
+      plot.appendChild(col);
+      return col;
+    });
+    section.appendChild(plot);
+    var labels = el('div', 'labels');
+    def.labels.forEach(function (l) { labels.appendChild(el('span', null, l)); });
+    section.appendChild(labels);
+    document.getElementById('charts').appendChild(section);
+    return { def: def, cols: cols, ymax: ymax };
+  });
+
+  function render() {
+    var sel = selected();
+    charts.forEach(function (c) {
+      var def = c.def;
+      var totals = def.labels.map(function (_, j) {
+        return sel.reduce(function (sum, i) { return sum + data.stops[i][def.key][j]; }, 0);
+      });
+      var max = Math.max.apply(null, totals.concat([0]));
+      var scale = max > 0 ? (PLOT - GAP * Math.max(sel.length - 1, 0)) / max : 0;
+      c.ymax.textContent = String(max);
+
+      c.cols.forEach(function (col, j) {
+        col.textContent = '';
+        var last = null;
+        sel.forEach(function (i) {
+          var n = data.stops[i][def.key][j];
+          if (n === 0) { return; }
+          last = el('div', 'seg ' + colorClass(i));
+          last.style.height = Math.max(1, n * scale) + 'px';
+          col.appendChild(last);
+        });
+        if (last) { last.classList.add('top'); }
+        col.setAttribute('aria-label', def.names[j] + ': ' + totals[j] + ' waits');
+        col.onpointerenter = col.onfocus = function () { showTip(col, def, j, sel); };
+        col.onpointerleave = col.onblur = hideTip;
+      });
+    });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = Number(b.getAttribute('data-slice'));
+      only = only === i ? null : i;
+      buttons.forEach(function (other) {
+        var shown = only === null || only === Number(other.getAttribute('data-slice'));
+        other.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      });
+      hideTip();
+      render();
+    });
+  });
+  render();
+})();
+</script>
+{{ end }}
+
+<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
+</body>
+</html>
+{{ end }}

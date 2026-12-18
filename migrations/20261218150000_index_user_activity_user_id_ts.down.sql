@@ -1,0 +1,1 @@
+drop index user_activity_user_id_ts_idx;

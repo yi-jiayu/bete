@@ -1,0 +1,181 @@
+package bete
+
+import (
+	"context"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type fakeLogin struct {
+	id      int64
+	authErr error
+	formErr error
+}
+
+func (f fakeLogin) LoginForm(*http.Request) (template.HTML, error) {
+	return `<form id="fake-login"></form>`, f.formErr
+}
+
+func (f fakeLogin) Authenticate(*http.Request) (int64, error) { return f.id, f.authErr }
+
+type fakeRecaps struct {
+	waits   []Wait
+	dist    Distribution
+	err     error
+	distErr error
+	asked   []int64
+	from    time.Time
+	to      time.Time
+}
+
+func (f *fakeRecaps) Waits(_ context.Context, userID int64, from, to time.Time) ([]Wait, error) {
+	f.asked = append(f.asked, userID)
+	f.from, f.to = from, to
+	return f.waits, f.err
+}
+
+func (f *fakeRecaps) Distribution(context.Context, time.Time, time.Time) (Distribution, error) {
+	return f.dist, f.distErr
+}
+
+func newTestRecapWeb(login fakeLogin, recaps *fakeRecaps) (RecapWeb, *http.ServeMux) {
+	clock := &fixedClock{t: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)}
+	h := RecapWeb{Sessions: NewSessions("token", false, clock), Login: login, Recaps: recaps, Year: 2026}
+	mux := http.NewServeMux()
+	h.Register(mux)
+	return h, mux
+}
+
+func loggedIn(h RecapWeb, userID int64, r *http.Request) *http.Request {
+	w := httptest.NewRecorder()
+	h.Sessions.Issue(w, userID)
+	r.AddCookie(w.Result().Cookies()[0])
+	return r
+}
+
+func TestRecapWeb_NotLoggedIn(t *testing.T) {
+	recaps := &fakeRecaps{}
+	_, mux := newTestRecapWeb(fakeLogin{}, recaps)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/recap", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `<form id="fake-login">`)
+	assert.Empty(t, recaps.asked, "no data is fetched without a session")
+}
+
+func TestRecapWeb_LoginFormError(t *testing.T) {
+	_, mux := newTestRecapWeb(fakeLogin{formErr: errors.New("boom")}, &fakeRecaps{})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/recap", nil))
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestRecapWeb_Login(t *testing.T) {
+	post := func(login fakeLogin, header map[string]string) *httptest.ResponseRecorder {
+		_, mux := newTestRecapWeb(login, &fakeRecaps{})
+		r := httptest.NewRequest("POST", "/recap/login", strings.NewReader(url.Values{}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for k, v := range header {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	t.Run("success", func(t *testing.T) {
+		w := post(fakeLogin{id: 42}, nil)
+		assert.Equal(t, http.StatusSeeOther, w.Code)
+		assert.Equal(t, "/recap", w.Header().Get("Location"))
+		require.Len(t, w.Result().Cookies(), 1)
+		assert.Equal(t, sessionCookieName, w.Result().Cookies()[0].Name)
+	})
+	t.Run("failure", func(t *testing.T) {
+		w := post(fakeLogin{authErr: errors.New("nope")}, nil)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.Empty(t, w.Result().Cookies())
+		assert.Contains(t, w.Body.String(), "Login failed")
+		assert.Contains(t, w.Body.String(), `<form id="fake-login">`)
+	})
+	t.Run("cross-site is refused", func(t *testing.T) {
+		w := post(fakeLogin{id: 42}, map[string]string{"Sec-Fetch-Site": "cross-site"})
+		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Empty(t, w.Result().Cookies())
+	})
+	t.Run("foreign origin is refused", func(t *testing.T) {
+		w := post(fakeLogin{id: 42}, map[string]string{"Origin": "https://evil.example"})
+		assert.Equal(t, http.StatusForbidden, w.Code)
+	})
+	t.Run("same origin is allowed", func(t *testing.T) {
+		w := post(fakeLogin{id: 42}, map[string]string{"Origin": "http://example.com"})
+		assert.Equal(t, http.StatusSeeOther, w.Code)
+	})
+}
+
+func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
+	recaps := &fakeRecaps{dist: Distribution{Waits: []int{0, 1, 2}, ActiveDays: []int{0, 1, 2}, Stops: []int{0, 1, 2}}, waits: []Wait{
+		{StopID: "83129", StopDescription: "Aft Ji Xiang Ct", RoadName: "Telok Kurau Rd", Start: sgtTime(5, 26, 9, 0), End: sgtTime(5, 26, 9, 4), Events: 3},
+	}}
+	h, mux := newTestRecapWeb(fakeLogin{}, recaps)
+
+	// The query string must not choose whose recap is shown.
+	r := loggedIn(h, 100710735, httptest.NewRequest("GET", "/recap?user_id=999&id=999", nil))
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []int64{100710735}, recaps.asked)
+	assert.Equal(t, time.Date(2026, 1, 1, 0, 0, 0, 0, sgt), recaps.from)
+	assert.Equal(t, time.Date(2027, 1, 1, 0, 0, 0, 0, sgt), recaps.to)
+	body := w.Body.String()
+	assert.Contains(t, body, "Aft Ji Xiang Ct")
+	assert.Contains(t, body, `data-slice="0"`)
+	assert.Contains(t, body, `"name":"Aft Ji Xiang Ct"`)
+	assert.Contains(t, body, "Your 2026 on Bus Eta Bot")
+	assert.Contains(t, body, "top 50% of all users")
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+}
+
+func TestRecapWeb_EmptyRecap(t *testing.T) {
+	h, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "No bus waits recorded for 2026")
+}
+
+func TestRecapWeb_RepositoryError(t *testing.T) {
+	h, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{err: errors.New("boom")})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestRecapWeb_DistributionError(t *testing.T) {
+	h, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{
+		waits:   []Wait{{StopID: "1", Start: sgtTime(5, 1, 8, 0), End: sgtTime(5, 1, 8, 0), Events: 1}},
+		distErr: errors.New("boom"),
+	})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestRecapWeb_Logout(t *testing.T) {
+	_, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/recap/logout", nil))
+	assert.Equal(t, http.StatusSeeOther, w.Code)
+	require.Len(t, w.Result().Cookies(), 1)
+	assert.Equal(t, -1, w.Result().Cookies()[0].MaxAge)
+}

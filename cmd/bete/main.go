@@ -136,9 +136,36 @@ func main() {
 			),
 		),
 	)
+	login, err := bete.ChooseLoginMethod(bete.LoginConfig{
+		Method:      os.Getenv("RECAP_LOGIN"),
+		Environment: os.Getenv("ENVIRONMENT"),
+		BotToken:    botToken,
+		Keys:        bete.NewTelegramKeySet(bete.RealClock{}),
+		Clock:       bete.RealClock{},
+		Users:       bete.SQLUserLister{DB: db},
+	})
+	if err != nil {
+		log.Fatalf("error configuring recap login: %v", err)
+	}
+	recap := bete.RecapWeb{
+		Sessions: bete.NewSessions(botToken, environment != "development", bete.RealClock{}),
+		Login:    login,
+		Recaps:   bete.SQLRecapRepository{DB: db},
+		Year:     2026,
+	}
+	recapMux := http.NewServeMux()
+	recap.Register(recapMux)
+	recapHandler := sentryHandler.Handle(
+		promhttp.InstrumentHandlerDuration(
+			httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/recap"}),
+			recapMux,
+		),
+	)
+	http.Handle("/recap", recapHandler)
+	http.Handle("/recap/", recapHandler)
 	http.Handle("/metrics", promhttp.Handler())
-	var host string
-	if environment == "development" {
+	host, hostSet := os.LookupEnv("HOST")
+	if !hostSet && environment == "development" {
 		host = "localhost"
 	}
 	port := os.Getenv("PORT")
