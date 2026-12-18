@@ -61,6 +61,7 @@ func (b Bete) HandleTextMessage(ctx context.Context, m *ted.Message) {
 		ReplyMarkup: etaMessageReplyMarkup(query.Stop, query.Filter, FormatSummary),
 	}
 	b.send(ctx, req)
+	b.maybeNudgeRecap(ctx, m.From.ID)
 }
 
 func (b Bete) reportInvalidQuery(ctx context.Context, chatID int64, err error) {

@@ -79,6 +79,29 @@ func (a LocationQueryResultSelectedActivity) name() string {
 	return "location_query_result_selected"
 }
 
+// RecapViewedActivity is a user loading their recap. Source is how they got
+// there: "blast", "nudge" or "direct".
+type RecapViewedActivity struct {
+	Year   int    `json:"year"`
+	Source string `json:"source"`
+}
+
+func (a RecapViewedActivity) name() string {
+	return "recap_viewed"
+}
+
+// RecapStoryActivity is a user finishing, skipping or replaying the story
+// cards at the start of their recap. Card is the index of the card they were on.
+type RecapStoryActivity struct {
+	Year  int    `json:"year"`
+	Event string `json:"event"`
+	Card  int    `json:"card"`
+}
+
+func (a RecapStoryActivity) name() string {
+	return "recap_story"
+}
+
 type Activity interface {
 	name() string
 }

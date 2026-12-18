@@ -14,6 +14,7 @@ The service reads `/home/bete/bete/.env` (see [INSTALL.md](INSTALL.md)). Beyond 
 | `HOST` | `localhost` | `production` otherwise binds all interfaces. Caddy is the only public entry point. |
 | `RECAP_LOGIN` | unset | Defaults to `telegram`. `dev` is refused unless `ENVIRONMENT=development`. |
 | `METRICS_ADDR` | unset | Defaults to `localhost:9091`. Must not be reachable from outside the host. |
+| `RECAP_URL` | `https://bus.jiayu.io/recap` | The link in the messages that tell users about their recap. Without it nobody is told. |
 
 The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the number before the `:` in
 `TELEGRAM_BOT_TOKEN`. In the @BotFather mini app, choose the bot, then **Login Widget**, and list
@@ -122,6 +123,39 @@ behind the schema that is actually there. Mark the migrations the schema already
 `migrate … force <version>` before running `up`. `20260103025653` is the version that creates `user_activity`.
 
 Afterwards, `select version, dirty from schema_migrations` should show the newest migration and `f`.
+
+## Telling users about their recap
+
+Which year's recap `/recap` shows follows the calendar, so nothing needs changing each year: from 1 December it is
+the current year, until then the year before. Users are told about it in two ways, and each user is told at most
+once per year (`user_notices`, key `recap-<year>`):
+
+* **Nudge.** From 20 December to the end of January, the bot sends a one-time message after a user next
+  checks a bus stop, if they used the bot on at least 5 days of the recap year. It needs `RECAP_URL`.
+* **Blast.** `recapblast` messages everyone with at least 20 active days who used the bot since 1 October of the
+  recap year. Run it once, after the release that includes the nudge:
+
+  ```sh
+  make build-linux
+  scp cmd/recapblast/recapblast_linux_amd64 bete@bete:/home/bete/recapblast
+  ssh bete@bete 'chmod +x ~/recapblast && cd /home/bete/bete && set -a && . ./.env && set +a && ~/recapblast -dry-run'
+  ssh bete@bete 'cd /home/bete/bete && set -a && . ./.env && set +a && ~/recapblast'
+  ssh bete@bete 'rm ~/recapblast'
+  ```
+
+  It runs from `/home/bete/bete` because it needs `tour.yaml` from there. The dry run prints the user IDs it would message. A rerun skips users already messaged, and retries ones
+  that couldn't be reached. `-min-days` and `-since YYYY-MM-DD` change who is included.
+
+Views of the recap are recorded in `user_activity` as `recap_viewed` (with the `source`: `blast`, `nudge` or
+`direct`) and `recap_story` (how the story cards were finished). For example, how many users each channel brought in:
+
+```sql
+select n.via, count(distinct n.user_id) as told, count(distinct a.user_id) as viewed
+from user_notices n
+left join user_activity a on a.user_id = n.user_id and a.type = 'recap_viewed' and a.ts >= n.sent_at
+where n.notice = 'recap-2026'
+group by n.via;
+```
 
 ## Checking a release
 

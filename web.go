@@ -1,6 +1,7 @@
 package bete
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -54,8 +55,15 @@ type Web struct {
 	Login    LoginMethod
 	Recaps   RecapRepository
 	Data     UserDataRepository
-	// Year is the year the recap covers, in SGT.
-	Year int
+	// Clock decides which year's recap is in season.
+	Clock Clock
+	// Activity records views of the recap. It is optional.
+	Activity ActivityRecorder
+}
+
+// ActivityRecorder records what users do.
+type ActivityRecorder interface {
+	Record(ctx context.Context, userID int64, activity Activity) error
 }
 
 func (h Web) Register(mux *http.ServeMux) {
@@ -65,6 +73,7 @@ func (h Web) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /mydata/delete", h.handleDelete)
 	mux.HandleFunc("GET /recap", h.handlePage("recap"))
 	mux.HandleFunc("GET /recap/summary", h.handlePage("summary"))
+	mux.HandleFunc("POST /recap/events", h.handleEvent)
 	mux.HandleFunc("POST /recap/login", h.handleLogin)
 	mux.HandleFunc("POST /recap/logout", h.handleLogout)
 }
@@ -82,12 +91,19 @@ func (h Web) handlePage(name string) http.HandlerFunc {
 
 func (h Web) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Cache-Control", "no-store")
+	src := recapSource(r.URL.Query().Get("src"))
 	userID, ok := h.Sessions.UserID(r)
 	if !ok {
+		if src != recapSourceDirect {
+			// Remember where the visitor came from until they have logged in.
+			http.SetCookie(w, h.sourceCookie(src, time.Hour))
+		}
 		h.renderLogin(w, r, http.StatusOK, "")
 		return
 	}
-	from := time.Date(h.Year, time.January, 1, 0, 0, 0, 0, sgt)
+	year := RecapYear(h.Clock.Now())
+	h.recordActivity(r.Context(), userID, RecapViewedActivity{Year: year, Source: src})
+	from := time.Date(year, time.January, 1, 0, 0, 0, 0, sgt)
 	waits, err := h.Recaps.Waits(r.Context(), userID, from, from.AddDate(1, 0, 0))
 	if err != nil {
 		log.Printf("error getting waits for recap: %+v", err)
@@ -100,7 +116,7 @@ func (h Web) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 		return
 	}
-	recap := ComputeRecap(waits, h.Year).WithRanks(dist)
+	recap := ComputeRecap(waits, year).WithRanks(dist)
 	h.render(w, http.StatusOK, name, recap)
 }
 
@@ -117,7 +133,78 @@ func (h Web) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Sessions.Issue(w, userID)
-	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
+	target := returnPath(r)
+	if c, err := r.Cookie(recapSourceCookieName); err == nil {
+		// Only the recap pages record where their visitors came from.
+		if src := recapSource(c.Value); src != recapSourceDirect && target != "/" {
+			target += "?src=" + src
+		}
+		http.SetCookie(w, h.sourceCookie("", -time.Second))
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// handleEvent records how far a user got through the story cards.
+func (h Web) handleEvent(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "Cross-origin request refused.", http.StatusForbidden)
+		return
+	}
+	userID, ok := h.Sessions.UserID(r)
+	if !ok {
+		http.Error(w, "Not logged in.", http.StatusUnauthorized)
+		return
+	}
+	event := r.PostFormValue("event")
+	card, err := strconv.Atoi(r.PostFormValue("card"))
+	if !storyEvents[event] || err != nil || card < 0 || card > maxStoryCards {
+		http.Error(w, "Bad event.", http.StatusBadRequest)
+		return
+	}
+	h.recordActivity(r.Context(), userID, RecapStoryActivity{Year: RecapYear(h.Clock.Now()), Event: event, Card: card})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h Web) recordActivity(ctx context.Context, userID int64, activity Activity) {
+	if h.Activity == nil {
+		return
+	}
+	if err := h.Activity.Record(ctx, userID, activity); err != nil {
+		log.Printf("error recording %s: %+v", activity.name(), err)
+	}
+}
+
+const (
+	recapSourceCookieName = "bete_recap_src"
+	recapSourceDirect     = "direct"
+	// maxStoryCards bounds the card index accepted from the browser.
+	maxStoryCards = 20
+)
+
+// storyEvents are the ways a run through the story cards can end or restart.
+var storyEvents = map[string]bool{"completed": true, "skipped": true, "replayed": true}
+
+// recapSource is where a visit to the recap came from: the channel of the
+// message that linked to it, or direct.
+func recapSource(s string) string {
+	switch s {
+	case "blast", "nudge":
+		return s
+	}
+	return recapSourceDirect
+}
+
+// sourceCookie holds a visitor's source across the login. A negative maxAge clears it.
+func (h Web) sourceCookie(src string, maxAge time.Duration) *http.Cookie {
+	return &http.Cookie{
+		Name:     recapSourceCookieName,
+		Value:    src,
+		Path:     "/recap",
+		MaxAge:   int(maxAge / time.Second),
+		HttpOnly: true,
+		Secure:   h.Sessions.Secure,
+		SameSite: http.SameSiteLaxMode,
+	}
 }
 
 func (h Web) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +260,7 @@ type homePageData struct {
 
 func (h Web) handleHome(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	data := homePageData{RecapYear: h.Year}
+	data := homePageData{RecapYear: RecapYear(h.Clock.Now())}
 	if userID, ok := h.Sessions.UserID(r); ok {
 		data.UserID = userID
 	} else {
@@ -234,7 +321,7 @@ func (h Web) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("confirm") != "yes" {
 		h.render(w, http.StatusBadRequest, "home", homePageData{
 			UserID:    userID,
-			RecapYear: h.Year,
+			RecapYear: RecapYear(h.Clock.Now()),
 			Error:     "Tick the box to confirm you want to delete your data.",
 		})
 		return

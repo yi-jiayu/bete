@@ -105,6 +105,12 @@ func main() {
 		UserActivity:           &bete.UserActivityRepository{DB: db},
 		DataMall:               dm,
 		Telegram:               bot,
+		Notices:                bete.SQLNoticeRepository{DB: db},
+		Recaps:                 bete.SQLRecapRepository{DB: db},
+		RecapURL:               os.Getenv("RECAP_URL"),
+	}
+	if b.RecapURL == "" {
+		log.Println("warning: RECAP_URL environment variable not set, so users won't be told about their recap")
 	}
 	// public is everything Caddy forwards to, which is every path. Only routes registered here are public: nothing
 	// is served from http.DefaultServeMux, where imported packages (net/http/pprof, for one) can register handlers.
@@ -132,7 +138,8 @@ func main() {
 		Login:    login,
 		Recaps:   bete.SQLRecapRepository{DB: db},
 		Data:     bete.SQLUserDataRepository{DB: db, Clock: bete.RealClock{}},
-		Year:     2026,
+		Clock:    bete.RealClock{},
+		Activity: b.UserActivity,
 	}
 	webMux := http.NewServeMux()
 	web.Register(webMux)

@@ -118,4 +118,5 @@ func (b Bete) HandleChosenInlineResult(ctx context.Context, r *ted.ChosenInlineR
 		ReplyMarkup:     inlineETAMessageReplyMarkupP(stopID, FormatSummary),
 	}
 	b.send(ctx, editMessageText)
+	b.maybeNudgeRecap(ctx, r.From.ID)
 }

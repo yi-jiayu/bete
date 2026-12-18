@@ -39,6 +39,12 @@ type Bete struct {
 	UserActivity *UserActivityRepository
 	DataMall     DataMall
 	Telegram     Telegram
+
+	// Notices, Recaps and RecapURL together enable telling users about their
+	// recap. Leave them unset to turn that off.
+	Notices  NoticeRepository
+	Recaps   ActiveDayCounter
+	RecapURL string
 }
 
 func (b Bete) HandleUpdate(ctx context.Context, u ted.Update) {

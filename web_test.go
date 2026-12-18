@@ -3,6 +3,7 @@ package bete
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -47,9 +48,22 @@ func (f *fakeRecaps) Distribution(context.Context, time.Time, time.Time) (Distri
 	return f.dist, f.distErr
 }
 
+type recordedActivity struct {
+	userID   int64
+	activity Activity
+}
+
+type fakeActivity struct{ recorded []recordedActivity }
+
+func (f *fakeActivity) Record(_ context.Context, userID int64, activity Activity) error {
+	f.recorded = append(f.recorded, recordedActivity{userID, activity})
+	return nil
+}
+
 func newTestWeb(login fakeLogin, recaps *fakeRecaps) (Web, *http.ServeMux) {
 	clock := &fixedClock{t: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)}
-	h := Web{Sessions: NewSessions("token", false, clock), Login: login, Recaps: recaps, Year: 2026}
+	activity := &fakeActivity{}
+	h := Web{Sessions: NewSessions("token", false, clock), Login: login, Recaps: recaps, Clock: clock, Activity: activity}
 	mux := http.NewServeMux()
 	h.Register(mux)
 	return h, mux
@@ -414,5 +428,99 @@ func TestWeb_Delete(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), "not deleted")
 		assert.Empty(t, w.Result().Cookies())
+	})
+}
+
+func TestWeb_ShowsTheYearInSeason(t *testing.T) {
+	for _, tc := range []struct {
+		now  time.Time
+		year int
+	}{
+		{time.Date(2027, 11, 30, 12, 0, 0, 0, sgt), 2026},
+		{time.Date(2027, 12, 1, 0, 0, 0, 0, sgt), 2027},
+		{time.Date(2028, 1, 15, 12, 0, 0, 0, sgt), 2027},
+	} {
+		recaps := &fakeRecaps{}
+		h, mux := newTestWeb(fakeLogin{}, recaps)
+		h.Clock.(*fixedClock).t = tc.now
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
+		assert.Equal(t, time.Date(tc.year, 1, 1, 0, 0, 0, 0, sgt), recaps.from, tc.now.String())
+		assert.Contains(t, w.Body.String(), fmt.Sprintf("Your %d on Bus Eta Bot", tc.year))
+	}
+}
+
+func TestWeb_RecordsViewsBySource(t *testing.T) {
+	for _, tc := range []struct{ query, source string }{
+		{"", "direct"},
+		{"?src=blast", "blast"},
+		{"?src=nudge", "nudge"},
+		{"?src=anything-else", "direct"},
+	} {
+		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap"+tc.query, nil)))
+		assert.Equal(t, []recordedActivity{{7, RecapViewedActivity{Year: 2026, Source: tc.source}}}, h.Activity.(*fakeActivity).recorded, tc.query)
+	}
+}
+
+func TestWeb_SourceSurvivesLogin(t *testing.T) {
+	h, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
+
+	// Opening the link while logged out remembers the source.
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/recap?src=nudge", nil))
+	require.Len(t, w.Result().Cookies(), 1)
+	srcCookie := w.Result().Cookies()[0]
+	assert.Equal(t, recapSourceCookieName, srcCookie.Name)
+	assert.Equal(t, "nudge", srcCookie.Value)
+	assert.Empty(t, h.Activity.(*fakeActivity).recorded, "nothing is recorded until the user is known")
+
+	// Logging in sends them back to the recap with the source, and forgets it.
+	r := httptest.NewRequest("POST", "/recap/login", strings.NewReader(url.Values{}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.AddCookie(srcCookie)
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	assert.Equal(t, "/recap?src=nudge", w.Header().Get("Location"))
+	var cleared bool
+	for _, c := range w.Result().Cookies() {
+		if c.Name == recapSourceCookieName {
+			cleared = c.MaxAge < 0
+		}
+	}
+	assert.True(t, cleared)
+}
+
+func TestWeb_Events(t *testing.T) {
+	post := func(h Web, mux *http.ServeMux, form url.Values, loggedInAs int64) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/recap/events", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		if loggedInAs != 0 {
+			r = loggedIn(h, loggedInAs, r)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	t.Run("records how far the user got", func(t *testing.T) {
+		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+		w := post(h, mux, url.Values{"event": {"skipped"}, "card": {"3"}}, 7)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, []recordedActivity{{7, RecapStoryActivity{Year: 2026, Event: "skipped", Card: 3}}}, h.Activity.(*fakeActivity).recorded)
+	})
+	t.Run("needs a session", func(t *testing.T) {
+		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+		w := post(h, mux, url.Values{"event": {"skipped"}, "card": {"3"}}, 0)
+		assert.Equal(t, http.StatusUnauthorized, w.Code)
+		assert.Empty(t, h.Activity.(*fakeActivity).recorded)
+	})
+	t.Run("refuses unknown events", func(t *testing.T) {
+		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+		w := post(h, mux, url.Values{"event": {"exploded"}, "card": {"3"}}, 7)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Empty(t, h.Activity.(*fakeActivity).recorded)
 	})
 }

@@ -107,6 +107,7 @@ func (b Bete) updateETAs(ctx context.Context, q *ted.CallbackQuery, data Callbac
 	}
 	b.send(ctx, editMessageText)
 	b.send(ctx, answerCallbackQuery)
+	b.maybeNudgeRecap(ctx, q.From.ID)
 }
 
 func (b Bete) resendETAs(ctx context.Context, q *ted.CallbackQuery, data CallbackData) {
@@ -137,6 +138,7 @@ func (b Bete) resendETAs(ctx context.Context, q *ted.CallbackQuery, data Callbac
 	}
 	b.send(ctx, sendMessage)
 	b.send(ctx, answerCallbackQuery)
+	b.maybeNudgeRecap(ctx, q.From.ID)
 }
 
 func (b Bete) askForFavouriteQuery(ctx context.Context, q *ted.CallbackQuery) {

@@ -163,6 +163,57 @@ func (r SQLRecapRepository) Distribution(ctx context.Context, from, to time.Time
 	return d, nil
 }
 
+// ActiveDays is how many days of the year, in SGT, the user checked a bus stop.
+func (r SQLRecapRepository) ActiveDays(ctx context.Context, userID int64, year int) (int, error) {
+	from := time.Date(year, time.January, 1, 0, 0, 0, 0, sgt)
+	var days int
+	err := r.DB.QueryRow(`
+select count(distinct (ts at time zone 'Asia/Singapore')::date)
+from user_activity
+where user_id = $1
+  and ts >= $2
+  and ts < $3
+  and data ->> 'stop_id' is not null`, userID, from, from.AddDate(1, 0, 0)).Scan(&days)
+	if err != nil {
+		return 0, errors.Wrap(err, "error counting active days")
+	}
+	return days, nil
+}
+
+// BlastCandidates lists the users who checked a bus stop on at least minDays
+// days of the year and have done so since the given time, but have not been
+// sent notice.
+func (r SQLRecapRepository) BlastCandidates(ctx context.Context, year, minDays int, since time.Time, notice string) ([]int64, error) {
+	from := time.Date(year, time.January, 1, 0, 0, 0, 0, sgt)
+	rows, err := r.DB.Query(`
+select a.user_id
+from user_activity a
+where a.ts >= $1
+  and a.ts < $2
+  and a.data ->> 'stop_id' is not null
+  and not exists (select 1 from user_notices n where n.user_id = a.user_id and n.notice = $5)
+group by a.user_id
+having count(distinct (a.ts at time zone 'Asia/Singapore')::date) >= $3
+   and max(a.ts) >= $4
+order by a.user_id`, from, from.AddDate(1, 0, 0), minDays, since, notice)
+	if err != nil {
+		return nil, errors.Wrap(err, "error querying blast candidates")
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return ids, errors.Wrap(err, "error scanning blast candidate")
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return ids, errors.Wrap(err, "error iterating blast candidates")
+	}
+	return ids, nil
+}
+
 // Distribution holds one value per user, for each metric shown in a recap.
 type Distribution struct {
 	Waits      []int

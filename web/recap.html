@@ -292,6 +292,13 @@
 <h1>Your {{ .Year }} on Bus Eta Bot</h1>
 {{ if eq .Waits 0 }}<p>No bus waits recorded for {{ .Year }}.</p>{{ end }}
 <form class="replay" method="get" action="/recap"><button type="submit">Replay your recap</button></form>
+<script>
+document.querySelector('form.replay').addEventListener('submit', function () {
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon('/recap/events', new URLSearchParams({event: 'replayed', card: 0}));
+  }
+});
+</script>
 {{ if gt .Waits 0 }}
 <div class="stats">
   <div class="stat"><span>Waited for a bus</span><b>{{ .Waits }}</b><span>time{{ if ne .Waits 1 }}s{{ end }}</span><small>{{ .Ranks.Waits }}</small>{{ template "spark" .Histograms.Waits }}</div>
@@ -655,8 +662,16 @@
     show(Math.max(0, indexOf(location.hash)));
     story.focus();
   }
+  function report(event) {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/recap/events', new URLSearchParams({event: event, card: current}));
+    }
+  }
   // Leaving the story goes to the summary. Going back returns to the card that was showing.
-  function close() { location.assign(SUMMARY); }
+  function close() {
+    report(current === cards.length - 1 ? 'completed' : 'skipped');
+    location.assign(SUMMARY);
+  }
 
   bar.addEventListener('animationend', function (e) {
     if (e.target.parentNode !== segs[current]) { return; }

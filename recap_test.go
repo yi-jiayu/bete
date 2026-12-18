@@ -323,3 +323,58 @@ func TestNewIntHistogram(t *testing.T) {
 	assert.Nil(t, newIntHistogram(nil, 0, 4))
 	assert.Nil(t, newIntHistogram([]int{2, 2}, 2, 4))
 }
+
+func TestSQLRecapRepository_ActiveDays(t *testing.T) {
+	tx := getDatabaseTx()
+	defer tx.Rollback()
+	r := SQLRecapRepository{DB: tx}
+	userID := randomInt64ID()
+	stopID := randomStringID()
+	stop := `{"stop_id": "` + stopID + `"}`
+
+	// Two checks on one SGT day, one on another, and one 31 Dec UTC that is already 1 Jan in SGT.
+	insertActivity(t, tx, userID, "eta_refresh", time.Date(2026, 3, 1, 1, 0, 0, 0, time.UTC), stop)
+	insertActivity(t, tx, userID, "eta_refresh", time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC), stop)
+	insertActivity(t, tx, userID, "eta_refresh", time.Date(2026, 3, 2, 1, 0, 0, 0, time.UTC), stop)
+	insertActivity(t, tx, userID, "eta_refresh", time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC), stop)
+	insertActivity(t, tx, userID, "recap_viewed", time.Date(2026, 3, 5, 1, 0, 0, 0, time.UTC), `{"year": 2026, "source": "direct"}`)
+	insertActivity(t, tx, randomInt64ID(), "eta_refresh", time.Date(2026, 3, 3, 1, 0, 0, 0, time.UTC), stop)
+
+	days, err := r.ActiveDays(context.Background(), userID, 2026)
+	require.NoError(t, err)
+	assert.Equal(t, 2, days)
+	days, err = r.ActiveDays(context.Background(), userID, 2027)
+	require.NoError(t, err)
+	assert.Equal(t, 1, days)
+}
+
+func TestSQLRecapRepository_BlastCandidates(t *testing.T) {
+	tx := getDatabaseTx()
+	defer tx.Rollback()
+	r := SQLRecapRepository{DB: tx}
+	stop := `{"stop_id": "` + randomStringID() + `"}`
+	notice := "recap-test-" + randomStringID()
+	since := time.Date(2026, 10, 1, 0, 0, 0, 0, sgt)
+
+	// activeDays inserts one check on each of n consecutive days ending on end.
+	activeDays := func(n int, end time.Time) int64 {
+		userID := randomInt64ID()
+		for i := 0; i < n; i++ {
+			insertActivity(t, tx, userID, "eta_refresh", end.AddDate(0, 0, -i), stop)
+		}
+		return userID
+	}
+	regular := activeDays(3, time.Date(2026, 11, 10, 9, 0, 0, 0, sgt))
+	lapsed := activeDays(3, time.Date(2026, 6, 10, 9, 0, 0, 0, sgt))
+	occasional := activeDays(2, time.Date(2026, 11, 10, 9, 0, 0, 0, sgt))
+	alreadyTold := activeDays(3, time.Date(2026, 11, 10, 9, 0, 0, 0, sgt))
+	_, err := tx.Exec(`insert into user_notices (user_id, notice, via) values ($1, $2, 'nudge')`, alreadyTold, notice)
+	require.NoError(t, err)
+
+	ids, err := r.BlastCandidates(context.Background(), 2026, 3, since, notice)
+	require.NoError(t, err)
+	assert.Contains(t, ids, regular)
+	assert.NotContains(t, ids, lapsed, "no recent use")
+	assert.NotContains(t, ids, occasional, "too few days")
+	assert.NotContains(t, ids, alreadyTold)
+}
