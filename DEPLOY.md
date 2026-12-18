@@ -56,17 +56,38 @@ To roll back, point the `bete` symlink in `bin/` at the previous `bete.<commit>`
 
 ## Migrations
 
-The server has no `migrate` binary, so run it from a machine that can reach the production database, such as
-through an SSH tunnel, using the same command as in the README:
+The server has no `migrate` binary, so cross-compile one and run it on the host with the migrations from the
+commit being released. The database URL comes from the service's `.env`, so it never appears on a command
+line or in the shell history.
 
-```sh
-bin/migrate -path migrations -database 'postgres://…/bete?sslmode=disable' up
-```
+1. Back up the database. The dump contains user data, so keep it on the host:
 
-Take a database backup first. If `up` fails with `relation "user_activity" already exists`, the database's
-`schema_migrations` version is behind the schema that is actually there. Check
-`select * from schema_migrations`, then mark the migrations the schema already contains as applied with
+   ```sh
+   ssh bete@bete 'mkdir -p ~/backups && cd /home/bete/bete && set -a && . ./.env && set +a && pg_dump "$DATABASE_URL" > ~/backups/bete_$(date +%Y%m%d_%H%M%S).sql'
+   ```
+
+2. Build `migrate` and copy it with the migrations to a temporary directory:
+
+   ```sh
+   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags postgres -o /tmp/migrate github.com/golang-migrate/migrate/v4/cmd/migrate
+   ssh bete@bete 'mkdir -p ~/migrate-run' && scp /tmp/migrate bete@bete:migrate-run/migrate && scp -r migrations bete@bete:migrate-run/
+   ```
+
+3. Check the current version, then apply the new migrations:
+
+   ```sh
+   ssh bete@bete 'cd ~/migrate-run && set -a && . /home/bete/bete/.env && set +a &&
+     ./migrate -path migrations -database "$DATABASE_URL" version &&
+     ./migrate -path migrations -database "$DATABASE_URL" up'
+   ```
+
+4. Remove the temporary directory: `ssh bete@bete 'rm -rf ~/migrate-run'`.
+
+If `up` fails with `relation "user_activity" already exists`, the database's `schema_migrations` version is
+behind the schema that is actually there. Mark the migrations the schema already contains as applied with
 `migrate … force <version>` before running `up`. `20260103025653` is the version that creates `user_activity`.
+
+Afterwards, `select version, dirty from schema_migrations` should show the newest migration and `f`.
 
 ## Checking a release
 
