@@ -18,6 +18,7 @@
     --series-4: #f2a600;
     --series-5: #ee7fac;
     --series-other: #a3a3a3;
+    --h0: #e7e7e7; --h1: #b6d5f8; --h2: #6aabf1; --h3: #2370cd; --h4: #0f4a96;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -33,6 +34,7 @@
       --series-4: #d28e05;
       --series-5: #e24d8b;
       --series-other: #707070;
+      --h0: #303030; --h1: #0f4a96; --h2: #2370cd; --h3: #6aabf1; --h4: #b6d5f8;
     }
   }
   body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: var(--surface); color: var(--text); }
@@ -72,6 +74,69 @@
   #tip .row { display: flex; align-items: center; gap: .5rem; }
   #tip .key { width: 12px; height: 3px; border-radius: 2px; }
   #tip .row b { min-width: 1.5rem; text-align: right; }
+
+  #story[hidden], .card[hidden], #replay[hidden] { display: none; }
+  body.story-open { overflow: hidden; }
+  #story { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; background: #000; outline: none; }
+  #story .frame { position: relative; width: 100%; max-width: min(100vw, 56.25vh); height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .progress { position: absolute; top: .6rem; left: .75rem; right: .75rem; z-index: 2; display: flex; gap: 4px; }
+  .seg-p { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+  .seg-p i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
+  .seg-p.done i { transform: scaleX(1); }
+  .seg-p.active i { animation: fill 5s linear forwards; }
+  .paused .seg-p.active i { animation-play-state: paused; }
+  @keyframes fill { to { transform: scaleX(1); } }
+  @media (prefers-reduced-motion: reduce) { .seg-p.active i { animation: none; transform: scaleX(1); } }
+  button.skip { position: absolute; top: 1.4rem; right: .75rem; z-index: 2; font: inherit; font-size: .9rem; color: #fff; background: rgba(0,0,0,.25); border: 0; border-radius: 999px; padding: .25rem .8rem; cursor: pointer; }
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 4rem 1.5rem 3rem; text-align: center; color: #fff; font-size: 1.25rem; outline: none; }
+  .card p { margin: 0; }
+  .card:nth-of-type(6n+1) { background: #1f3a93; } .card:nth-of-type(6n+2) { background: #b5381a; } .card:nth-of-type(6n+3) { background: #0b7a5f; }
+  .card:nth-of-type(6n+4) { background: #6b2fa3; } .card:nth-of-type(6n+5) { background: #a3205f; } .card:nth-of-type(6n) { background: #8a5a00; }
+  .card.dark { background: #191919; --h0: #303030; --h1: #0f4a96; --h2: #2370cd; --h3: #6aabf1; --h4: #b6d5f8; --text-secondary: #9c9c9c; }
+  .card .big { font-size: min(26vw, 7rem); font-weight: 800; line-height: 1; }
+  .card .title { font-size: 2.25rem; font-weight: 800; line-height: 1.15; }
+  .card .name { font-size: 1.9rem; font-weight: 800; line-height: 1.2; }
+  .card .rank { background: rgba(255,255,255,.2); border-radius: 999px; padding: .3rem .9rem; font-size: 1rem; }
+  .card .small { font-size: 1rem; opacity: .85; }
+  .card ol { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: .6rem; text-align: left; font-size: 1.05rem; }
+  .card li { display: flex; align-items: center; gap: .6rem; }
+  .card li b { margin-left: auto; padding-left: .5rem; }
+  .card button.done { font: inherit; font-weight: 700; color: #1f3a93; background: #fff; border: 0; border-radius: 999px; padding: .6rem 1.4rem; margin-top: 1rem; cursor: pointer; }
+  .heat-months, .heat { display: grid; gap: 2px; }
+  .heat-months { font-size: .65rem; color: var(--text-secondary); margin-top: 1rem; height: .9rem; text-align: left; }
+  .heat-months span { white-space: nowrap; }
+  .heat { grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
+  .heat i { aspect-ratio: 1; border-radius: 2px; background: var(--h0); }
+  .heat.sweep i[data-day] { animation: light-up .55s ease-out backwards; animation-delay: calc(var(--w) * 1ms); }
+  @keyframes light-up { from { background: var(--h0); transform: scale(.6); } }
+  .heat i.l1 { background: var(--h1); } .heat i.l2 { background: var(--h2); } .heat i.l3 { background: var(--h3); } .heat i.l4 { background: var(--h4); }
+  .heat i.pad { background: none; }
+  .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: .4rem; font-size: .65rem; color: var(--text-secondary); }
+  .heat-legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--h0); }
+  .heat-legend i.l1 { background: var(--h1); } .heat-legend i.l2 { background: var(--h2); } .heat-legend i.l3 { background: var(--h3); } .heat-legend i.l4 { background: var(--h4); }
+  .card .heat-wrap { width: 100%; }
+
+  .card ol.bars { gap: .9rem; }
+  .bars li { display: grid; grid-template-columns: 1fr auto; row-gap: .25rem; }
+  .bars .bar { grid-column: 1 / -1; display: block; height: 10px; }
+  .bars .bar i { display: block; height: 100%; border-radius: 0 5px 5px 0; transform-origin: left; animation: grow-x .8s cubic-bezier(.2,.7,.2,1) backwards; }
+  .bars li:nth-child(2) .bar i { animation-delay: .1s; } .bars li:nth-child(3) .bar i { animation-delay: .2s; }
+  .bars li:nth-child(4) .bar i { animation-delay: .3s; } .bars li:nth-child(5) .bar i { animation-delay: .4s; } .bars li:nth-child(6) .bar i { animation-delay: .5s; }
+  @keyframes grow-x { from { transform: scaleX(0); } }
+  .hours { width: 100%; height: 7rem; margin-top: 1rem; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid rgba(255,255,255,.5); }
+  .hours i { flex: 1; min-height: 2px; background: rgba(255,255,255,.45); border-radius: 2px 2px 0 0; transform-origin: bottom; animation: grow-y .8s cubic-bezier(.2,.7,.2,1) backwards; }
+  .hours i.peak { background: #fff; }
+  /* Each digit is a one-character window onto a reel, a blank then 1 to 9 then 0, which scrolls up to the digit.
+     --v is the position of the digit on the reel. A 0 is last so that no other digit passes through one. */
+  .digit { display: inline-block; height: 1em; line-height: 1; overflow: hidden; vertical-align: top; font-variant-numeric: tabular-nums; }
+  .reel { display: flex; flex-direction: column; transform: translateY(calc(var(--v) * -100% / 11));
+    animation: roll .9s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--p) * 110ms); }
+  .reel span { display: block; height: 1em; }
+  @keyframes roll { from { transform: translateY(0); } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  .hour-axis { width: 100%; display: flex; justify-content: space-between; font-size: .7rem; opacity: .8; }
+  @media (prefers-reduced-motion: reduce) { .bars .bar i, .hours i, .heat.sweep i, .reel { animation: none; } }
+  button#replay { font: inherit; font-size: .9rem; margin: .5rem 0; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -87,10 +152,87 @@
 {{ end }}
 
 {{ define "recap" }}{{ template "head" }}
-<h1>Your {{ .Year }} on Bus Eta Bot</h1>
+<h1 id="top" tabindex="-1">Your {{ .Year }} on Bus Eta Bot</h1>
 {{ if eq .Waits 0 }}
 <p>No bus waits recorded for {{ .Year }}.</p>
 {{ else }}
+<div id="story" role="dialog" aria-modal="true" aria-label="Your {{ .Year }} recap" tabindex="-1" hidden>
+  <div class="frame">
+    <div class="progress"></div>
+    <button type="button" class="skip" id="story-skip">Skip</button>
+    <section class="card" aria-roledescription="slide">
+      <p class="title">Your {{ .Year }} on Bus Eta Bot</p>
+      <p class="small">Tap to see how you waited for buses.</p>
+    </section>
+    <section class="card" aria-roledescription="slide">
+      <p>You waited for a bus</p>
+      <p class="big" data-digits="{{ .Waits }}">{{ .Waits }}</p>
+      <p>time{{ if ne .Waits 1 }}s{{ end }} this year</p>
+      {{ with .Ranks.Waits }}<p class="rank">{{ . }}</p>{{ end }}
+    </section>
+    <section class="card dark" aria-roledescription="slide">
+      <p>You used Bus Eta Bot on</p>
+      <p class="big" data-digits="{{ .ActiveDays }}">{{ .ActiveDays }}</p>
+      <p>day{{ if ne .ActiveDays 1 }}s{{ end }}</p>
+      <p class="small">{{ .FirstSeen.Format "2 Jan" }} to {{ .LastSeen.Format "2 Jan" }}</p>
+      {{ with .Ranks.ActiveDays }}<p class="rank">{{ . }}</p>{{ end }}
+      <div class="heat-wrap" id="story-heatmap"></div>
+    </section>
+    {{ with index .TopStops 0 }}
+    <section class="card" aria-roledescription="slide">
+      <p>Your most-waited stop</p>
+      <p class="name">{{ if .Description }}{{ .Description }}{{ else }}{{ .StopID }}{{ end }}</p>
+      <p class="small">{{ with .RoadName }}{{ . }}, {{ end }}{{ .StopID }}</p>
+      <p class="big" data-digits="{{ .Waits }}">{{ .Waits }}</p>
+      <p>wait{{ if ne .Waits 1 }}s{{ end }}</p>
+    </section>
+    {{ end }}
+    <section class="card dark" aria-roledescription="slide">
+      <p class="title">Your top stops</p>
+      {{ $max := .MaxStopWaits }}
+      <ol class="bars">
+      {{ range $i, $s := .TopStops }}
+        <li><span>{{ if $s.Description }}{{ $s.Description }}{{ else }}{{ $s.StopID }}{{ end }}</span><b data-digits="{{ $s.Waits }}">{{ $s.Waits }}</b>
+          <span class="bar"><i class="s{{ $i }}" style="width: {{ percent $s.Waits $max }}%"></i></span></li>
+      {{ end }}
+      {{ if .OtherStops.Waits }}
+        <li><span>{{ .OtherStops.Description }}</span><b data-digits="{{ .OtherStops.Waits }}">{{ .OtherStops.Waits }}</b>
+          <span class="bar"><i class="other" style="width: {{ percent .OtherStops.Waits $max }}%"></i></span></li>
+      {{ end }}
+      </ol>
+    </section>
+    <section class="card" aria-roledescription="slide">
+      <p>You checked</p>
+      <p class="big" data-digits="{{ .DistinctStops }}">{{ .DistinctStops }}</p>
+      <p>different stop{{ if ne .DistinctStops 1 }}s{{ end }}</p>
+      {{ with .Ranks.DistinctStops }}<p class="rank">{{ . }}</p>{{ end }}
+    </section>
+    {{ if ge .PeakHour 0 }}
+    <section class="card" aria-roledescription="slide">
+      <p>Your peak hour is</p>
+      <p class="big" data-digits="{{ printf "%02d" .PeakHour }}:00">{{ printf "%02d" .PeakHour }}:00</p>
+      {{ $peak := index .ByHour .PeakHour }}
+      <div class="hours" role="img" aria-label="Waits by hour of day">
+      {{ range $h, $n := .ByHour }}<i{{ if eq $h $.PeakHour }} class="peak"{{ end }} style="height: {{ percent $n $peak }}%"></i>{{ end }}
+      </div>
+      <div class="hour-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <p class="small">Your busiest day was {{ .BusiestDay.Format "Mon 2 Jan" }}, with {{ .BusiestDayWaits }} wait{{ if ne .BusiestDayWaits 1 }}s{{ end }}.</p>
+    </section>
+    {{ end }}
+    <section class="card" aria-roledescription="slide">
+      <p>On average you refreshed</p>
+      <p class="big" data-digits="{{ printf "%.1f" .AvgRefreshesPerWait }}">{{ printf "%.1f" .AvgRefreshesPerWait }}</p>
+      <p>times per wait</p>
+      <p class="small">{{ .SingleCheckWaits }} wait{{ if ne .SingleCheckWaits 1 }}s{{ end }} needed just one check.</p>
+      {{ with .LongestWait }}{{ if gt .Events 1 }}<p class="small">But your longest took {{ .Events }} checks, at {{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }} on {{ .Start.Format "Mon 2 Jan" }}, over {{ .Duration }}.</p>{{ end }}{{ end }}
+    </section>
+    <section class="card" aria-roledescription="slide">
+      <p class="title">That's your {{ .Year }}</p>
+      <button type="button" class="done" id="story-done">See all your stats</button>
+    </section>
+  </div>
+</div>
+<button type="button" id="replay" hidden>Replay your recap</button>
 <div class="stats">
   <div class="stat"><b>{{ .Waits }}</b>waits for a bus<small>{{ .Ranks.Waits }}</small></div>
   <div class="stat"><b>{{ .ActiveDays }}</b>days you used Bus Eta Bot<small>{{ .Ranks.ActiveDays }}</small></div>
@@ -124,6 +266,10 @@
 {{ if ge .PeakHour 0 }}<p>Your peak hour is <b>{{ printf "%02d" .PeakHour }}:00</b>.
   Your busiest day was <b>{{ .BusiestDay.Format "Mon 2 Jan" }}</b> with {{ .BusiestDayWaits }} waits.</p>{{ end }}
 
+<section>
+  <h3>Every day of {{ .Year }}</h3>
+  <div id="calendar"></div>
+</section>
 <div id="charts"></div>
 <div id="tip" role="tooltip"></div>
 
@@ -154,6 +300,95 @@
     return data.stops.map(function (_, i) { return i; });
   }
 
+  function sumDays(sel) {
+    return data.stops[0].days.map(function (_, d) {
+      return sel.reduce(function (sum, i) { return sum + data.stops[i].days[d]; }, 0);
+    });
+  }
+
+  // heatmap draws a calendar of the year with a cell for each day, coloured from the counts given to update.
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DAY_MS = 864e5;
+  var MONTH_STAGGER_MS = 65, WEEK_STAGGER_MS = 35;
+  // With animated set, the cells light up week by week each time the heatmap is shown.
+  function heatmap(container, year, hoverable, animated) {
+    var jan1 = Date.UTC(year, 0, 1);
+    var days = Math.round((Date.UTC(year + 1, 0, 1) - jan1) / DAY_MS);
+    var offset = (new Date(jan1).getUTCDay() + 6) % 7; // Monday first
+    var weeks = Math.ceil((offset + days) / 7);
+    var columns = 'repeat(' + weeks + ', 1fr)';
+
+    var months = el('div', 'heat-months');
+    months.style.gridTemplateColumns = columns;
+    MONTHS.forEach(function (m, k) {
+      var first = Math.round((Date.UTC(year, k, 1) - jan1) / DAY_MS);
+      var label = el('span', null, m);
+      label.style.gridRow = '1';
+      label.style.gridColumn = String(Math.floor((offset + first) / 7) + 1);
+      months.appendChild(label);
+    });
+
+    var monthWeek = MONTHS.map(function (_, k) {
+      return Math.floor((offset + Math.round((Date.UTC(year, k, 1) - jan1) / DAY_MS)) / 7);
+    });
+
+    var grid = el('div', animated ? 'heat sweep' : 'heat');
+    grid.style.gridTemplateColumns = columns;
+    grid.setAttribute('role', 'img');
+    for (var p = 0; p < offset; p++) { grid.appendChild(el('i', 'pad')); }
+    var cells = [];
+    for (var d = 0; d < days; d++) {
+      var cell = el('i');
+      cell.setAttribute('data-day', String(d));
+      // Each month starts a little after the one before, while earlier months are still animating,
+      // and its weeks follow one another. --w is the cell's delay in milliseconds.
+      var month = new Date(jan1 + d * DAY_MS).getUTCMonth();
+      cell.style.setProperty('--w', String(month * MONTH_STAGGER_MS + (Math.floor((offset + d) / 7) - monthWeek[month]) * WEEK_STAGGER_MS));
+      cells.push(cell);
+      grid.appendChild(cell);
+    }
+
+    var legend = el('div', 'heat-legend');
+    legend.appendChild(el('span', null, 'Less'));
+    for (var l = 0; l <= 4; l++) { legend.appendChild(el('i', 'l' + l)); }
+    legend.appendChild(el('span', null, 'More'));
+
+    container.appendChild(months);
+    container.appendChild(grid);
+    container.appendChild(legend);
+
+    var counts = [];
+    if (hoverable) {
+      grid.addEventListener('pointerover', function (e) {
+        var d = e.target.getAttribute('data-day');
+        if (d === null) { hideTip(); return; }
+        var date = new Date(jan1 + Number(d) * DAY_MS).toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+        var n = counts[d];
+        showText(e.target, date + ' \u00b7 ' + n + ' wait' + (n === 1 ? '' : 's'));
+      });
+      grid.addEventListener('pointerleave', hideTip);
+    }
+    return {
+      update: function (c) {
+        counts = c;
+        var max = Math.max.apply(null, c.concat([0]));
+        var active = 0;
+        cells.forEach(function (cell, d) {
+          var n = c[d];
+          if (n > 0) { active++; }
+          cell.className = 'l' + (n === 0 ? 0 : Math.ceil(4 * n / max));
+        });
+        grid.setAttribute('aria-label', 'Calendar of waits by day of ' + year + ': ' + active + ' active days, up to ' + max + ' waits in a day');
+      }
+    };
+  }
+
+  function showText(target, text) {
+    tip.textContent = '';
+    tip.appendChild(el('div', 'head', text));
+    placeTip(target);
+  }
+
   function showTip(col, def, j, sel) {
     tip.textContent = '';
     var total = 0;
@@ -168,6 +403,9 @@
       row.appendChild(el('span', 'muted', data.stops[i].name));
       tip.appendChild(row);
     });
+    placeTip(col);
+  }
+  function placeTip(col) {
     tip.style.display = 'block';
     var r = col.getBoundingClientRect();
     var left = Math.min(Math.max(4, r.left + r.width / 2 - tip.offsetWidth / 2), window.innerWidth - tip.offsetWidth - 4);
@@ -177,6 +415,7 @@
   }
   function hideTip() { tip.style.display = 'none'; }
 
+  var calendar = heatmap(document.getElementById('calendar'), data.year, true, false);
   var charts = data.charts.map(function (def) {
     var section = el('section');
     section.appendChild(el('h3', null, def.title));
@@ -199,6 +438,7 @@
 
   function render() {
     var sel = selected();
+    calendar.update(sumDays(sel));
     charts.forEach(function (c) {
       var def = c.def;
       var totals = def.labels.map(function (_, j) {
@@ -239,6 +479,141 @@
     });
   });
   render();
+
+  var story = document.getElementById('story');
+  var frame = story.querySelector('.frame');
+  var cards = Array.prototype.slice.call(story.querySelectorAll('.card'));
+  var bar = story.querySelector('.progress');
+  var replay = document.getElementById('replay');
+  var heading = document.getElementById('top');
+  var HOLD_MS = 250;
+  var current = 0;
+  var holdTimer = null;
+  var held = false;
+  // A tap just after a card advances by itself was most likely meant for the previous card, so it is ignored.
+  var TAP_GRACE_MS = 500;
+  var advancedAt = 0;
+
+  heatmap(document.getElementById('story-heatmap'), data.year, false, true).update(sumDays(data.stops.map(function (_, i) { return i; })));
+
+  var segs = cards.map(function (card, i) {
+    card.setAttribute('aria-label', (i + 1) + ' of ' + cards.length);
+    var seg = document.createElement('span');
+    seg.className = 'seg-p';
+    seg.appendChild(document.createElement('i'));
+    bar.appendChild(seg);
+    return seg;
+  });
+  var page = Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== story; });
+
+  // digitsIn rebuilds a number as an odometer: each digit is a reel, starting blank, that scrolls to its value, starting with
+  // the last digit and then each place to its left. The markup already shows the number as plain text, which
+  // is what it falls back to.
+  function digitsIn(node) {
+    var text = node.getAttribute('data-digits');
+    node.textContent = '';
+    node.setAttribute('role', 'img');
+    node.setAttribute('aria-label', text);
+    // A time's hours and minutes roll at the same time, each starting from its last digit.
+    var group = 0;
+    var places = [];
+    for (var j = text.length - 1; j >= 0; j--) {
+      if (text[j] === ':') { group = 0; places[j] = 0; } else { places[j] = group++; }
+    }
+    text.split('').forEach(function (ch, i) {
+      var isDigit = ch >= '0' && ch <= '9';
+      var place = document.createElement('span');
+      place.setAttribute('aria-hidden', 'true');
+      if (!isDigit) {
+        place.textContent = ch;
+        node.appendChild(place);
+        return;
+      }
+      place.className = 'digit';
+      var reel = document.createElement('span');
+      reel.className = 'reel';
+      reel.style.setProperty('--v', ch === '0' ? '10' : ch);
+      reel.style.setProperty('--p', String(places[i]));
+      reel.appendChild(document.createElement('span'));
+      for (var n = 1; n <= 10; n++) {
+        var face = document.createElement('span');
+        face.textContent = String(n % 10);
+        reel.appendChild(face);
+      }
+      place.appendChild(reel);
+      node.appendChild(place);
+    });
+  }
+
+  function show(i) {
+    current = i;
+    cards.forEach(function (card, k) { card.hidden = k !== i; });
+    segs.forEach(function (seg, k) { seg.className = 'seg-p' + (k < i ? ' done' : ''); });
+    void bar.offsetWidth;
+    segs[i].classList.add('active');
+    Array.prototype.forEach.call(cards[i].querySelectorAll('[data-digits]'), digitsIn);
+  }
+  function next() { if (current < cards.length - 1) { show(current + 1); } }
+  function prev() { if (current > 0) { show(current - 1); } }
+
+  function open() {
+    page.forEach(function (e) { e.inert = true; });
+    story.hidden = false;
+    document.body.classList.add('story-open');
+    show(0);
+    story.focus();
+  }
+  function close() {
+    story.hidden = true;
+    document.body.classList.remove('story-open');
+    page.forEach(function (e) { e.inert = false; });
+    window.scrollTo(0, 0);
+    heading.focus();
+  }
+
+  bar.addEventListener('animationend', function (e) {
+    if (e.target.parentNode !== segs[current]) { return; }
+    if (current === cards.length - 1) { close(); return; }
+    advancedAt = Date.now();
+    next();
+  });
+
+  function release() {
+    clearTimeout(holdTimer);
+    story.classList.remove('paused');
+  }
+  frame.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button')) { return; }
+    held = false;
+    holdTimer = setTimeout(function () { held = true; story.classList.add('paused'); }, HOLD_MS);
+  });
+  frame.addEventListener('pointerup', function (e) {
+    if (e.target.closest('button')) { return; }
+    var wasHeld = held;
+    held = false;
+    release();
+    if (wasHeld || Date.now() - advancedAt < TAP_GRACE_MS) { return; }
+    var r = frame.getBoundingClientRect();
+    if (e.clientX - r.left < r.width / 3) { prev(); }
+    else if (current === cards.length - 1) { close(); }
+    else { next(); }
+  });
+  frame.addEventListener('pointercancel', function () { held = false; release(); });
+  frame.addEventListener('pointerleave', function () { held = false; release(); });
+
+  document.addEventListener('keydown', function (e) {
+    if (story.hidden) { return; }
+    var onButton = e.target.closest && e.target.closest('button');
+    if (e.key === 'ArrowRight' || (e.key === ' ' && !onButton)) { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+    else if (e.key === 'Escape') { close(); }
+  });
+
+  document.getElementById('story-skip').addEventListener('click', close);
+  document.getElementById('story-done').addEventListener('click', close);
+  replay.addEventListener('click', open);
+  replay.hidden = false;
+  open();
 })();
 </script>
 {{ end }}

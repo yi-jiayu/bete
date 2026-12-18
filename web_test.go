@@ -143,6 +143,11 @@ func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
 	assert.Contains(t, body, `"name":"Aft Ji Xiang Ct"`)
 	assert.Contains(t, body, "Your 2026 on Bus Eta Bot")
 	assert.Contains(t, body, "top 50% of all users")
+	assert.Contains(t, body, `id="story"`)
+	assert.Contains(t, body, "Your most-waited stop")
+	assert.Contains(t, body, `style="width: 100%"`, "the top stop's bar is full width")
+	assert.Contains(t, body, `"days":[`)
+	assert.Contains(t, body, "But your longest took 3 checks")
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 }
 
@@ -152,6 +157,7 @@ func TestRecapWeb_EmptyRecap(t *testing.T) {
 	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "No bus waits recorded for 2026")
+	assert.NotContains(t, w.Body.String(), `id="story"`)
 }
 
 func TestRecapWeb_RepositoryError(t *testing.T) {

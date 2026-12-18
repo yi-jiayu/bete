@@ -46,6 +46,11 @@ func TestComputeRecap(t *testing.T) {
 	assert.Equal(t, 1, r.ByWeekday[0], "Monday")
 	assert.Equal(t, 1, r.ByHour[0])
 
+	require.Len(t, r.ByDay, 365)
+	assert.Equal(t, 1, r.ByDay[31], "1 Feb")
+	assert.Equal(t, 2, r.ByDay[33], "3 Feb")
+	assert.Equal(t, 1, r.ByDay[59], "1 Mar")
+
 	assert.Equal(t, 9, r.PeakHour)
 	assert.Equal(t, 2, r.BusiestDayWaits)
 	assert.Equal(t, "2026-02-03", r.BusiestDay.Format("2006-01-02"))
@@ -88,6 +93,8 @@ func TestComputeRecap_StopBreakdown(t *testing.T) {
 	assert.Equal(t, 2, a.ByWeekday[1])
 	assert.Equal(t, 2, a.ByMonth[1])
 	assert.Equal(t, 1, a.ByMonth[2])
+	assert.Equal(t, 1, a.ByDay[32], "3 Feb")
+	assert.Equal(t, 1, a.ByDay[61], "3 Mar")
 	assert.Equal(t, 0, r.OtherStops.Waits, "three or fewer stops need no catch-all")
 }
 
@@ -106,7 +113,7 @@ func TestRecap_ChartData(t *testing.T) {
 	require.Len(t, d.Stops, 6, "the top 5 stops and the other stops")
 	assert.Equal(t, "Stop 1", d.Stops[0].Name)
 	assert.False(t, d.Stops[4].Other)
-	assert.Equal(t, "Other stops", d.Stops[5].Name)
+	assert.Equal(t, "Others", d.Stops[5].Name)
 	assert.True(t, d.Stops[5].Other)
 
 	// The other stops add up the stops ranked 6th and below: stop 6 has 2 waits, stop 7 has 1.
@@ -126,6 +133,15 @@ func TestRecap_ChartData(t *testing.T) {
 		}
 	}
 	assert.Equal(t, r.ByHour, hours)
+
+	assert.Equal(t, 2026, d.Year)
+	days := make([]int, 365)
+	for _, s := range d.Stops {
+		for i, n := range s.Days {
+			days[i] += n
+		}
+	}
+	assert.Equal(t, r.ByDay, days)
 
 	require.Len(t, d.Charts, 3)
 	assert.Equal(t, "hours", d.Charts[0].Key)

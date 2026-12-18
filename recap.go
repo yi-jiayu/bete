@@ -222,11 +222,16 @@ type StopCount struct {
 	ByHour    [24]int
 	ByWeekday [7]int // Monday first
 	ByMonth   [12]int
+	// ByDay has one count for each day of the year, starting from 1 January.
+	ByDay []int
 }
 
 func (s *StopCount) add(w Wait) {
 	start := w.Start.In(sgt)
 	s.Waits++
+	if d := start.YearDay() - 1; d < len(s.ByDay) {
+		s.ByDay[d]++
+	}
 	s.ByHour[start.Hour()]++
 	s.ByWeekday[(int(start.Weekday())+6)%7]++
 	s.ByMonth[start.Month()-1]++
@@ -255,6 +260,8 @@ type Recap struct {
 	ByMonth   [12]int
 	ByHour    [24]int
 	ByWeekday [7]int // Monday first
+	// ByDay has one count for each day of the year, starting from 1 January.
+	ByDay []int
 
 	// PeakHour is the hour of day with the most waits, or -1 if there are none.
 	PeakHour        int
@@ -268,6 +275,17 @@ type Recap struct {
 	LastSeen  time.Time
 }
 
+// MaxStopWaits is the most waits at any one of the top stops, or at all the other stops together.
+func (r Recap) MaxStopWaits() int {
+	max := r.OtherStops.Waits
+	for _, s := range r.TopStops {
+		if s.Waits > max {
+			max = s.Waits
+		}
+	}
+	return max
+}
+
 const topStopsLimit = 5
 
 // ComputeRecap aggregates waits into a Recap. Waits are bucketed by their start time in SGT.
@@ -277,7 +295,8 @@ func ComputeRecap(waits []Wait, year int) Recap {
 		return r
 	}
 
-	days := make(map[string]int)
+	daysInYear := time.Date(year, 12, 31, 0, 0, 0, 0, sgt).YearDay()
+	r.ByDay = make([]int, daysInYear)
 	stops := make(map[string]*StopCount)
 
 	for i := range waits {
@@ -293,11 +312,13 @@ func ComputeRecap(waits []Wait, year int) Recap {
 		r.ByMonth[start.Month()-1]++
 		r.ByHour[start.Hour()]++
 		r.ByWeekday[(int(start.Weekday())+6)%7]++
-		days[start.Format("2006-01-02")]++
+		if d := start.YearDay() - 1; d < daysInYear {
+			r.ByDay[d]++
+		}
 
 		s, ok := stops[w.StopID]
 		if !ok {
-			s = &StopCount{StopID: w.StopID, Description: w.StopDescription, RoadName: w.RoadName}
+			s = &StopCount{StopID: w.StopID, Description: w.StopDescription, RoadName: w.RoadName, ByDay: make([]int, daysInYear)}
 			stops[w.StopID] = s
 		}
 		s.add(w)
@@ -315,7 +336,6 @@ func ComputeRecap(waits []Wait, year int) Recap {
 	}
 
 	r.AvgRefreshesPerWait = float64(r.Checks-r.Waits) / float64(r.Waits)
-	r.ActiveDays = len(days)
 	r.DistinctStops = len(stops)
 	r.FirstSeen = r.FirstSeen.In(sgt)
 	r.LastSeen = r.LastSeen.In(sgt)
@@ -332,7 +352,8 @@ func ComputeRecap(waits []Wait, year int) Recap {
 	})
 	if len(ranked) > topStopsLimit {
 		r.TopStops = ranked[:topStopsLimit]
-		r.OtherStops.Description = "Other stops"
+		r.OtherStops.Description = "Others"
+		r.OtherStops.ByDay = make([]int, daysInYear)
 		for _, s := range ranked[topStopsLimit:] {
 			r.OtherStops.Waits += s.Waits
 			for i, n := range s.ByHour {
@@ -343,6 +364,9 @@ func ComputeRecap(waits []Wait, year int) Recap {
 			}
 			for i, n := range s.ByMonth {
 				r.OtherStops.ByMonth[i] += n
+			}
+			for i, n := range s.ByDay {
+				r.OtherStops.ByDay[i] += n
 			}
 		}
 	} else {
@@ -355,11 +379,13 @@ func ComputeRecap(waits []Wait, year int) Recap {
 		}
 	}
 
-	// Earliest day wins a tie, so the result doesn't depend on map order.
-	for day, n := range days {
-		if n > r.BusiestDayWaits || (n == r.BusiestDayWaits && day < r.BusiestDay.Format("2006-01-02")) {
-			t, _ := time.ParseInLocation("2006-01-02", day, sgt)
-			r.BusiestDay, r.BusiestDayWaits = t, n
+	// The earliest day wins a tie.
+	for d, n := range r.ByDay {
+		if n > 0 {
+			r.ActiveDays++
+		}
+		if n > r.BusiestDayWaits {
+			r.BusiestDay, r.BusiestDayWaits = time.Date(year, 1, 1+d, 0, 0, 0, 0, sgt), n
 		}
 	}
 	return r
@@ -372,6 +398,7 @@ type chartStop struct {
 	Hours    []int  `json:"hours"`
 	Weekdays []int  `json:"weekdays"`
 	Months   []int  `json:"months"`
+	Days     []int  `json:"days"`
 }
 
 // chartDef describes one chart's categories. Key names the chartStop field it reads.
@@ -384,6 +411,7 @@ type chartDef struct {
 
 // chartData is everything the page's script needs to draw the stacked charts.
 type chartData struct {
+	Year int `json:"year"`
 	// Stops are the top stops followed by the other stops, if any, in the same order as the page's stop filters.
 	Stops  []chartStop `json:"stops"`
 	Charts []chartDef  `json:"charts"`
@@ -397,7 +425,7 @@ func (r Recap) ChartData() chartData {
 		if name == "" {
 			name = s.StopID
 		}
-		stops = append(stops, chartStop{Name: name, Other: other, Hours: s.ByHour[:], Weekdays: s.ByWeekday[:], Months: s.ByMonth[:]})
+		stops = append(stops, chartStop{Name: name, Other: other, Hours: s.ByHour[:], Weekdays: s.ByWeekday[:], Months: s.ByMonth[:], Days: s.ByDay})
 	}
 	for _, s := range r.TopStops {
 		add(s, false)
@@ -425,6 +453,7 @@ func (r Recap) ChartData() chartData {
 	}
 
 	return chartData{
+		Year:  r.Year,
 		Stops: stops,
 		Charts: []chartDef{
 			{Key: "hours", Title: "By hour of day", Labels: hours, Names: hourNames},

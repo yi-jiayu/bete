@@ -12,7 +12,15 @@ import (
 //go:embed web/*.html
 var webFS embed.FS
 
-var webTemplates = template.Must(template.ParseFS(webFS, "web/*.html"))
+var webTemplates = template.Must(template.New("web").Funcs(template.FuncMap{"percent": percent}).ParseFS(webFS, "web/*.html"))
+
+// percent is n as a whole percentage of max, or 0 if max isn't positive.
+func percent(n, max int) int {
+	if max <= 0 {
+		return 0
+	}
+	return n * 100 / max
+}
 
 // Duration is how long the wait lasted, from its first to its last check.
 func (w Wait) Duration() time.Duration {
