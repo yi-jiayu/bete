@@ -149,8 +149,8 @@ once per year (`user_notices`, key `recap-<year>`):
   It runs from `/home/bete/bete` because it needs `tour.yaml` from there. The dry run prints the user IDs it would message. A rerun skips users already messaged, and retries ones
   that couldn't be reached. `-min-days` and `-since YYYY-MM-DD` change who is included.
 
-Views of the recap are recorded in `user_activity` as `recap_viewed` (with the `source`: `blast`, `nudge` or
-`direct`) and `recap_story` (how the story cards were finished). For example, how many users each channel brought in:
+Views of the recap are recorded in `user_activity` as `recap_viewed`, and how the story cards were finished as
+`recap_story`. For example, how many of the users told about their recap went on to view it:
 
 ```sql
 select n.via, count(distinct n.user_id) as told, count(distinct a.user_id) as viewed

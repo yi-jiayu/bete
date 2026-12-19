@@ -62,7 +62,7 @@ func TestBete_maybeNudgeRecap_SendsOnce(t *testing.T) {
 		Text:   "🎉 Thanks for using Bus Eta Bot! Curious about your year of bus rides? Check out your 2026 recap!",
 		ReplyMarkup: ted.InlineKeyboardMarkup{InlineKeyboard: [][]ted.InlineKeyboardButton{{{
 			Text: "Take a look",
-			URL:  "https://example.com/recap?src=nudge",
+			URL:  "https://example.com/recap",
 		}}}},
 	}).Return(ted.Response{}, nil).Times(1)
 
@@ -139,7 +139,7 @@ func TestBete_HandleTextMessage_NudgesRecapAfterReply(t *testing.T) {
 	b.DataMall.(*MockDataMall).EXPECT().GetBusArrival(stop.ID, "").Return(arrivals, nil)
 	gomock.InOrder(
 		b.Telegram.(*MockTelegram).EXPECT().Do(eta).Return(ted.Response{}, nil),
-		b.Telegram.(*MockTelegram).EXPECT().Do(RecapNoticeMessage(userID, 2026, "https://example.com/recap", "nudge")).Return(ted.Response{}, nil),
+		b.Telegram.(*MockTelegram).EXPECT().Do(RecapNoticeMessage(userID, 2026, "https://example.com/recap")).Return(ted.Response{}, nil),
 	)
 
 	b.HandleUpdate(context.Background(), ted.Update{Message: &ted.Message{
@@ -158,8 +158,8 @@ func TestBlastRecapNotice(t *testing.T) {
 	reachable, blocked, alreadyTold := randomInt64ID(), randomInt64ID(), randomInt64ID()
 	_, _ = notices.Claim(context.Background(), alreadyTold, "recap-2026", "nudge")
 
-	tg.EXPECT().Do(RecapNoticeMessage(reachable, 2026, "https://example.com/recap", "blast")).Return(ted.Response{}, nil)
-	tg.EXPECT().Do(RecapNoticeMessage(blocked, 2026, "https://example.com/recap", "blast")).Return(ted.Response{}, ted.Response{ErrorCode: 403})
+	tg.EXPECT().Do(RecapNoticeMessage(reachable, 2026, "https://example.com/recap")).Return(ted.Response{}, nil)
+	tg.EXPECT().Do(RecapNoticeMessage(blocked, 2026, "https://example.com/recap")).Return(ted.Response{}, ted.Response{ErrorCode: 403})
 
 	res, err := BlastRecapNotice(context.Background(), tg, notices, []int64{reachable, blocked, alreadyTold}, 2026, "https://example.com/recap", 0)
 	assert.NoError(t, err)

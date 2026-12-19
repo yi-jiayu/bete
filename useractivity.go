@@ -79,11 +79,9 @@ func (a LocationQueryResultSelectedActivity) name() string {
 	return "location_query_result_selected"
 }
 
-// RecapViewedActivity is a user loading their recap. Source is how they got
-// there: "blast", "nudge" or "direct".
+// RecapViewedActivity is a user loading their recap.
 type RecapViewedActivity struct {
-	Year   int    `json:"year"`
-	Source string `json:"source"`
+	Year int `json:"year"`
 }
 
 func (a RecapViewedActivity) name() string {

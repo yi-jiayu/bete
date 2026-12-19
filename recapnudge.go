@@ -3,7 +3,6 @@ package bete
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -21,16 +20,14 @@ type ActiveDayCounter interface {
 }
 
 // RecapNoticeMessage is the direct message telling a user their recap is ready.
-// via says how they are being reached, and ends up in the link so views can be
-// attributed to it.
-func RecapNoticeMessage(userID int64, year int, recapURL, via string) ted.SendMessageRequest {
+func RecapNoticeMessage(userID int64, year int, recapURL string) ted.SendMessageRequest {
 	return ted.SendMessageRequest{
 		ChatID: userID,
 		Text:   fmt.Sprintf("🎉 Thanks for using Bus Eta Bot! Curious about your year of bus rides? Check out your %d recap!", year),
 		ReplyMarkup: ted.InlineKeyboardMarkup{
 			InlineKeyboard: [][]ted.InlineKeyboardButton{{{
 				Text: "Take a look",
-				URL:  recapURL + "?src=" + url.QueryEscape(via),
+				URL:  recapURL,
 			}}},
 		},
 	}
@@ -94,7 +91,7 @@ func (b Bete) maybeNudgeRecap(ctx context.Context, userID int64) {
 	if !claimed {
 		return
 	}
-	if _, err := b.Telegram.Do(RecapNoticeMessage(userID, year, b.RecapURL, "nudge")); err != nil {
+	if _, err := b.Telegram.Do(RecapNoticeMessage(userID, year, b.RecapURL)); err != nil {
 		if err := b.Notices.Unclaim(ctx, userID, notice); err != nil {
 			captureError(ctx, err)
 		}
@@ -129,7 +126,7 @@ func BlastRecapNotice(ctx context.Context, tg Telegram, notices NoticeRepository
 			res.Skipped++
 			continue
 		}
-		if _, err := tg.Do(RecapNoticeMessage(userID, year, recapURL, "blast")); err != nil {
+		if _, err := tg.Do(RecapNoticeMessage(userID, year, recapURL)); err != nil {
 			if err := notices.Unclaim(ctx, userID, notice); err != nil {
 				return res, err
 			}

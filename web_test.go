@@ -450,18 +450,14 @@ func TestWeb_ShowsTheYearInSeason(t *testing.T) {
 	}
 }
 
-func TestWeb_RecordsViewsBySource(t *testing.T) {
-	for _, tc := range []struct{ query, source string }{
-		{"", "direct"},
-		{"?src=blast", "blast"},
-		{"?src=nudge", "nudge"},
-		{"?src=anything-else", "direct"},
-	} {
-		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap"+tc.query, nil)))
-		assert.Equal(t, []recordedActivity{{7, RecapViewedActivity{Year: 2026, Source: tc.source}}}, h.Activity.(*fakeActivity).recorded, tc.query)
-	}
+func TestWeb_RecordsViews(t *testing.T) {
+	h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+	mux.ServeHTTP(httptest.NewRecorder(), loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
+	assert.Equal(t, []recordedActivity{{7, RecapViewedActivity{Year: 2026}}}, h.Activity.(*fakeActivity).recorded)
+
+	h, mux = newTestWeb(fakeLogin{}, &fakeRecaps{})
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/recap", nil))
+	assert.Empty(t, h.Activity.(*fakeActivity).recorded, "nothing is recorded until the user is known")
 }
 
 func TestWeb_SummaryAfterStoryIsNotAnotherView(t *testing.T) {
@@ -474,39 +470,11 @@ func TestWeb_SummaryAfterStoryIsNotAnotherView(t *testing.T) {
 		mux.ServeHTTP(httptest.NewRecorder(), loggedIn(h, 7, r))
 		return h.Activity.(*fakeActivity).recorded
 	}
-	assert.Empty(t, summary("http://example.com/recap?src=nudge"), "closing the story")
-	view := []recordedActivity{{7, RecapViewedActivity{Year: 2026, Source: "direct"}}}
+	assert.Empty(t, summary("http://example.com/recap"), "closing the story")
+	view := []recordedActivity{{7, RecapViewedActivity{Year: 2026}}}
 	assert.Equal(t, view, summary(""), "opened directly")
 	assert.Equal(t, view, summary("http://example.com/"), "from the home page")
 	assert.Equal(t, view, summary("https://elsewhere.example/recap"), "from another site")
-}
-
-func TestWeb_SourceSurvivesLogin(t *testing.T) {
-	h, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
-
-	// Opening the link while logged out remembers the source.
-	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, httptest.NewRequest("GET", "/recap?src=nudge", nil))
-	require.Len(t, w.Result().Cookies(), 1)
-	srcCookie := w.Result().Cookies()[0]
-	assert.Equal(t, recapSourceCookieName, srcCookie.Name)
-	assert.Equal(t, "nudge", srcCookie.Value)
-	assert.Empty(t, h.Activity.(*fakeActivity).recorded, "nothing is recorded until the user is known")
-
-	// Logging in sends them back to the recap with the source, and forgets it.
-	r := httptest.NewRequest("POST", "/recap/login", strings.NewReader(url.Values{}.Encode()))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.AddCookie(srcCookie)
-	w = httptest.NewRecorder()
-	mux.ServeHTTP(w, r)
-	assert.Equal(t, "/recap?src=nudge", w.Header().Get("Location"))
-	var cleared bool
-	for _, c := range w.Result().Cookies() {
-		if c.Name == recapSourceCookieName {
-			cleared = c.MaxAge < 0
-		}
-	}
-	assert.True(t, cleared)
 }
 
 func TestWeb_Events(t *testing.T) {

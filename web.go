@@ -91,19 +91,14 @@ func (h Web) handlePage(name string) http.HandlerFunc {
 
 func (h Web) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Cache-Control", "no-store")
-	src := recapSource(r.URL.Query().Get("src"))
 	userID, ok := h.Sessions.UserID(r)
 	if !ok {
-		if src != recapSourceDirect {
-			// Remember where the visitor came from until they have logged in.
-			http.SetCookie(w, h.sourceCookie(src, time.Hour))
-		}
 		h.renderLogin(w, r, http.StatusOK, "")
 		return
 	}
 	year := RecapYear(h.Clock.Now())
 	if !(name == "summary" && fromStory(r)) {
-		h.recordActivity(r.Context(), userID, RecapViewedActivity{Year: year, Source: src})
+		h.recordActivity(r.Context(), userID, RecapViewedActivity{Year: year})
 	}
 	from := time.Date(year, time.January, 1, 0, 0, 0, 0, sgt)
 	waits, err := h.Recaps.Waits(r.Context(), userID, from, from.AddDate(1, 0, 0))
@@ -135,15 +130,7 @@ func (h Web) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Sessions.Issue(w, userID)
-	target := returnPath(r)
-	if c, err := r.Cookie(recapSourceCookieName); err == nil {
-		// Only the recap pages record where their visitors came from.
-		if src := recapSource(c.Value); src != recapSourceDirect && target != "/" {
-			target += "?src=" + src
-		}
-		http.SetCookie(w, h.sourceCookie("", -time.Second))
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
 }
 
 // handleEvent records how far a user got through the story cards.
@@ -176,38 +163,11 @@ func (h Web) recordActivity(ctx context.Context, userID int64, activity Activity
 	}
 }
 
-const (
-	recapSourceCookieName = "bete_recap_src"
-	recapSourceDirect     = "direct"
-	// maxStoryCards bounds the card index accepted from the browser.
-	maxStoryCards = 20
-)
+// maxStoryCards bounds the card index accepted from the browser.
+const maxStoryCards = 20
 
 // storyEvents are the ways a run through the story cards can end or restart.
 var storyEvents = map[string]bool{"completed": true, "skipped": true, "replayed": true}
-
-// recapSource is where a visit to the recap came from: the channel of the
-// message that linked to it, or direct.
-func recapSource(s string) string {
-	switch s {
-	case "blast", "nudge":
-		return s
-	}
-	return recapSourceDirect
-}
-
-// sourceCookie holds a visitor's source across the login. A negative maxAge clears it.
-func (h Web) sourceCookie(src string, maxAge time.Duration) *http.Cookie {
-	return &http.Cookie{
-		Name:     recapSourceCookieName,
-		Value:    src,
-		Path:     "/recap",
-		MaxAge:   int(maxAge / time.Second),
-		HttpOnly: true,
-		Secure:   h.Sessions.Secure,
-		SameSite: http.SameSiteLaxMode,
-	}
-}
 
 func (h Web) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
