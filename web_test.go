@@ -138,19 +138,34 @@ func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
 	assert.Equal(t, time.Date(2026, 1, 1, 0, 0, 0, 0, sgt), recaps.from)
 	assert.Equal(t, time.Date(2027, 1, 1, 0, 0, 0, 0, sgt), recaps.to)
 	body := w.Body.String()
+	// /recap plays the story cards, each with an id for linking to it.
 	assert.Contains(t, body, "Aft Ji Xiang Ct")
-	assert.Contains(t, body, `data-slice="0"`)
-	assert.Contains(t, body, `"name":"Aft Ji Xiang Ct"`)
+	assert.Contains(t, body, `"name":"Aft Ji Xiang Ct"`, "the story's heatmap needs the chart data")
 	assert.Contains(t, body, "Your 2026 on Bus Eta Bot")
 	assert.Contains(t, body, "top 50% of all users")
 	assert.Contains(t, body, `id="story"`)
+	assert.Contains(t, body, `id="top-stop"`)
 	assert.Contains(t, body, "Your most frequented stop")
 	assert.Contains(t, body, `style="width: 100%"`, "the top stop's bar is full width")
-	assert.Contains(t, body, `"days":[`)
 	assert.Contains(t, body, "you refreshed 2 times!")
 	assert.Contains(t, body, "Here's how it went for everyone else")
 	assert.Contains(t, body, `data-digits="12,345"`)
 	assert.Contains(t, body, "See all your stats")
+	assert.Contains(t, body, `href="/recap/summary"`)
+	assert.NotContains(t, body, `class="stats"`, "the summary is on its own page")
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+
+	// /recap/summary shows every stat in one page, without the story.
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, loggedIn(h, 100710735, httptest.NewRequest("GET", "/recap/summary?user_id=999", nil)))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []int64{100710735, 100710735}, recaps.asked)
+	body = w.Body.String()
+	assert.Contains(t, body, `class="stats"`)
+	assert.Contains(t, body, `data-slice="0"`)
+	assert.Contains(t, body, `"days":[`)
+	assert.Contains(t, body, `action="/recap"`, "the replay button")
+	assert.NotContains(t, body, `id="story"`)
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 }
 
@@ -160,7 +175,6 @@ func TestRecapWeb_EmptyRecap(t *testing.T) {
 	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
 	assert.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
-	assert.Contains(t, body, "No bus waits recorded for 2026")
 	// The story still shows the user's zeroes, then how everyone else did.
 	assert.Contains(t, body, `id="story"`)
 	assert.Contains(t, body, `data-digits="0"`)
@@ -170,7 +184,12 @@ func TestRecapWeb_EmptyRecap(t *testing.T) {
 	assert.Contains(t, body, `data-digits="1,000"`)
 	assert.Contains(t, body, "<p>time</p>", "everyone refreshed once")
 	assert.NotContains(t, body, "See all your stats")
-	assert.NotContains(t, body, `class="stats"`)
+
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap/summary", nil)))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "No bus waits recorded for 2026")
+	assert.NotContains(t, w.Body.String(), `class="stats"`)
 }
 
 func TestThousands(t *testing.T) {

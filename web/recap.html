@@ -39,8 +39,6 @@
   }
   body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: var(--surface); color: var(--text); }
   h1 { margin-bottom: 0; }
-  /* The heading only takes focus when the stories close, so there is nothing to show a focus ring for. */
-  #top:focus { outline: none; }
   h2 { margin-top: 2rem; }
   h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
   .muted { color: var(--text-secondary); }
@@ -89,7 +87,7 @@
   #tip .key { width: 12px; height: 3px; border-radius: 2px; }
   #tip .row b { min-width: 1.5rem; text-align: right; }
 
-  #story[hidden], .card[hidden], #replay[hidden] { display: none; }
+  #story[hidden], .card[hidden] { display: none; }
   body.story-open { overflow: hidden; }
   #story { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; background: #000; outline: none; }
   #story .frame { position: relative; width: 100%; max-width: min(100vw, 56.25vh); height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; container-type: inline-size; }
@@ -101,7 +99,7 @@
   .paused .seg-p.active i { animation-play-state: paused; }
   @keyframes fill { to { transform: scaleX(1); } }
   @media (prefers-reduced-motion: reduce) { .seg-p.active i { animation: none; transform: scaleX(1); } }
-  button.skip { position: absolute; top: 1.4rem; right: .75rem; z-index: 2; font: inherit; font-size: .9rem; color: #fff; background: rgba(0,0,0,.25); border: 0; border-radius: 999px; padding: .25rem .8rem; cursor: pointer; }
+  .skip { text-decoration: none; position: absolute; top: 1.4rem; right: .75rem; z-index: 2; font: inherit; font-size: .9rem; color: #fff; background: rgba(0,0,0,.25); border: 0; border-radius: 999px; padding: .25rem .8rem; cursor: pointer; }
   .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 4rem 1.5rem 3rem; text-align: center; color: #fff; font-size: 1.25rem; outline: none; }
   .card p { margin: 0; }
   .card:nth-of-type(6n+1) { background: #1f3a93; } .card:nth-of-type(6n+2) { background: #b5381a; } .card:nth-of-type(6n+3) { background: #0b7a5f; }
@@ -118,7 +116,7 @@
   .card ol { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: .6rem; text-align: left; font-size: 1.05rem; }
   .card li { display: flex; align-items: center; gap: .6rem; }
   .card li b { margin-left: auto; padding-left: .5rem; }
-  .card button.done { font: inherit; font-weight: 700; color: #1f3a93; background: #fff; border: 0; border-radius: 999px; padding: .6rem 1.4rem; margin-top: 1rem; cursor: pointer; }
+  .card .done { display: inline-block; text-decoration: none; font: inherit; font-weight: 700; color: #1f3a93; background: #fff; border: 0; border-radius: 999px; padding: .6rem 1.4rem; margin-top: 1rem; cursor: pointer; }
   .heat-months, .heat { display: grid; gap: 2px; }
   .heat-months { font-size: .65rem; color: var(--text-secondary); margin-top: 1rem; height: .9rem; text-align: left; }
   .heat-months span { white-space: nowrap; }
@@ -160,7 +158,8 @@
   @keyframes grow-y { from { transform: scaleY(0); } }
   .hour-axis { width: 100%; display: flex; justify-content: space-between; font-size: .7rem; opacity: .8; }
   @media (prefers-reduced-motion: reduce) { .bars .bar i, .hours i, .heat.sweep i, .reel, .sep, .card.agg > div { animation: none; } }
-  button#replay { font: inherit; font-size: .9rem; margin: .5rem 0; cursor: pointer; }
+  form.replay { margin: .5rem 0; }
+  form.replay button { font: inherit; font-size: .9rem; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -176,23 +175,23 @@
 {{ end }}
 
 {{ define "recap" }}{{ template "head" }}
-<h1 id="top" tabindex="-1">Your {{ .Year }} on Bus Eta Bot</h1>
-{{ if eq .Waits 0 }}<p>No bus waits recorded for {{ .Year }}.</p>{{ end }}
+<h1>Your {{ .Year }} on Bus Eta Bot</h1>
+<p><a href="/recap/summary">See your summary</a></p>
 <div id="story" role="dialog" aria-modal="true" aria-label="Your {{ .Year }} recap" tabindex="-1" hidden>
   <div class="frame">
     <div class="progress"></div>
-    <button type="button" class="skip" id="story-skip">Skip</button>
-    <section class="card" aria-roledescription="slide">
+    <a class="skip" href="/recap/summary">Skip</a>
+    <section class="card" id="intro" aria-roledescription="slide">
       <p class="emoji" aria-hidden="true">🚌</p>
       <p class="title">Your {{ .Year }} on Bus Eta Bot</p>
     </section>
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="waits" aria-roledescription="slide">
       <p>You waited for a bus</p>
       <p class="big" data-digits="{{ .Waits }}">{{ .Waits }}</p>
       <p>time{{ if ne .Waits 1 }}s{{ end }} this year</p>
       {{ with .Ranks.Waits }}<p class="rank">{{ . }}</p>{{ end }}
     </section>
-    <section class="card dark" aria-roledescription="slide">
+    <section class="card dark" id="days" aria-roledescription="slide">
       <p>You used Bus Eta Bot on</p>
       <p class="big" data-digits="{{ .ActiveDays }}">{{ .ActiveDays }}</p>
       <p>day{{ if ne .ActiveDays 1 }}s{{ end }}</p>
@@ -204,7 +203,7 @@
     </section>
     {{ if gt .Waits 0 }}
     {{ with index .TopStops 0 }}
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="top-stop" aria-roledescription="slide">
       <p>Your most frequented stop</p>
       <p class="name">{{ if .Description }}{{ .Description }}{{ else }}{{ .StopID }}{{ end }}</p>
       <p class="small">{{ with .RoadName }}{{ . }}, {{ end }}{{ .StopID }}</p>
@@ -212,7 +211,7 @@
       <p>time{{ if ne .Waits 1 }}s{{ end }}</p>
     </section>
     {{ end }}
-    <section class="card dark" aria-roledescription="slide">
+    <section class="card dark" id="top-stops" aria-roledescription="slide">
       <p class="title">Your top stops</p>
       {{ $max := .MaxStopWaits }}
       <ol class="bars">
@@ -226,14 +225,14 @@
       {{ end }}
       </ol>
     </section>
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="stops" aria-roledescription="slide">
       <p>You checked arrival times for</p>
       <p class="big" data-digits="{{ .DistinctStops }}">{{ .DistinctStops }}</p>
       <p>different bus stop{{ if ne .DistinctStops 1 }}s{{ end }}</p>
       {{ with .Ranks.DistinctStops }}<p class="rank">{{ . }}</p>{{ end }}
     </section>
     {{ if ge .PeakHour 0 }}
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="peak-hour" aria-roledescription="slide">
       <p>Your peak hour is</p>
       <p class="big" data-digits="{{ printf "%02d" .PeakHour }}:00">{{ printf "%02d" .PeakHour }}:00</p>
       {{ $peak := index .ByHour .PeakHour }}
@@ -244,7 +243,7 @@
       <p class="small">Your busiest day was {{ .BusiestDay.Format "Mon 2 Jan" }}, when you waited for a bus {{ .BusiestDayWaits }} time{{ if ne .BusiestDayWaits 1 }}s{{ end }}.</p>
     </section>
     {{ end }}
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="refreshes" aria-roledescription="slide">
       <p>On average you refreshed</p>
       <p class="big" data-digits="{{ printf "%.1f" .AvgRefreshesPerWait }}">{{ printf "%.1f" .AvgRefreshesPerWait }}</p>
       <p>times</p>
@@ -253,11 +252,11 @@
       {{ with .LongestWait }}{{ if gt .Events 1 }}<p class="small">But on {{ .Start.Format "Mon 2 Jan" }}, at {{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}, you refreshed {{ .Refreshes }} time{{ if ne .Refreshes 1 }}s{{ end }}!</p>{{ end }}{{ end }}
     </section>
     {{ end }}
-    <section class="card dark" aria-roledescription="slide">
+    <section class="card dark" id="everyone" aria-roledescription="slide">
       <p>That was your {{ .Year }}</p>
       <p class="title">Here's how it went for everyone else</p>
     </section>
-    <section class="card agg" aria-roledescription="slide">
+    <section class="card agg" id="totals" aria-roledescription="slide">
       <div style="--d: 0s">
         <p>Together, everyone waited for a bus</p>
         <p class="big" data-digits="{{ thousands .Everyone.Waits }}">{{ thousands .Everyone.Waits }}</p>
@@ -274,15 +273,24 @@
         <p>time{{ if ne .Everyone.Refreshes 1 }}s{{ end }}</p>
       </div>
     </section>
-    <section class="card" aria-roledescription="slide">
+    <section class="card" id="thanks" aria-roledescription="slide">
       <p class="emoji" aria-hidden="true">🚌</p>
       <p class="title">Thanks for using Bus Eta Bot!</p>
       <p>See you next year!</p>
-      <button type="button" class="done" id="story-done">{{ if gt .Waits 0 }}See all your stats{{ else }}Done{{ end }}</button>
+      <a class="done" href="/recap/summary">{{ if gt .Waits 0 }}See all your stats{{ else }}Done{{ end }}</a>
     </section>
   </div>
 </div>
-<button type="button" id="replay" hidden>Replay your recap</button>
+{{ if gt .Waits 0 }}{{ template "charts-script" . }}{{ end }}
+{{ template "story-script" }}
+</body>
+</html>
+{{ end }}
+
+{{ define "summary" }}{{ template "head" }}
+<h1>Your {{ .Year }} on Bus Eta Bot</h1>
+{{ if eq .Waits 0 }}<p>No bus waits recorded for {{ .Year }}.</p>{{ end }}
+<form class="replay" method="get" action="/recap"><button type="submit">Replay your recap</button></form>
 {{ if gt .Waits 0 }}
 <div class="stats">
   <div class="stat"><span>Waited for a bus</span><b>{{ .Waits }}</b><span>time{{ if ne .Waits 1 }}s{{ end }}</span><small>{{ .Ranks.Waits }}</small>{{ template "spark" .Histograms.Waits }}</div>
@@ -323,11 +331,15 @@
 <div id="charts"></div>
 <div id="tip" role="tooltip"></div>
 
-{{ with .LongestWait }}
-<h2>Your longest wait</h2>
-<p>On {{ .Start.Format "Mon 2 Jan" }} you waited at <b>{{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}</b>{{ if gt .Events 1 }} for over {{ .Duration }}{{ end }}.</p>
+{{ template "charts-script" . }}
 {{ end }}
 
+<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
+</body>
+</html>
+{{ end }}
+
+{{ define "charts-script" }}
 <script>
 (function () {
   var data = {{ .ChartData }};
@@ -464,6 +476,11 @@
   }
   function hideTip() { tip.style.display = 'none'; }
 
+  var storyHeatmap = document.getElementById('story-heatmap');
+  if (storyHeatmap) { heatmap(storyHeatmap, data.year, false, true).update(sumDays(data.stops.map(function (_, i) { return i; }))); }
+  // The story page has no charts of its own.
+  if (!document.getElementById('calendar')) { return; }
+
   var calendar = heatmap(document.getElementById('calendar'), data.year, true, false);
   var charts = data.charts.map(function (def) {
     var section = el('section');
@@ -528,20 +545,18 @@
     });
   });
   render();
-
-  heatmap(document.getElementById('story-heatmap'), data.year, false, true).update(sumDays(data.stops.map(function (_, i) { return i; })));
 })();
 </script>
 {{ end }}
 
+{{ define "story-script" }}
 <script>
 (function () {
   var story = document.getElementById('story');
   var frame = story.querySelector('.frame');
   var cards = Array.prototype.slice.call(story.querySelectorAll('.card'));
   var bar = story.querySelector('.progress');
-  var replay = document.getElementById('replay');
-  var heading = document.getElementById('top');
+  var SUMMARY = '/recap/summary';
   var HOLD_MS = 250;
   var current = 0;
   var holdTimer = null;
@@ -612,8 +627,16 @@
     });
   }
 
+  // The URL's fragment names the card being shown, so a link can open the story at any card.
+  function indexOf(hash) {
+    var id = decodeURIComponent(hash.replace(/^#/, ''));
+    for (var k = 0; k < cards.length; k++) { if (cards[k].id === id) { return k; } }
+    return -1;
+  }
+
   function show(i) {
     current = i;
+    if (location.hash !== '#' + cards[i].id) { history.replaceState(null, '', '#' + cards[i].id); }
     cards.forEach(function (card, k) { card.hidden = k !== i; });
     segs.forEach(function (seg, k) { seg.className = 'seg-p' + (k < i ? ' done' : ''); });
     void bar.offsetWidth;
@@ -627,16 +650,11 @@
     page.forEach(function (e) { e.inert = true; });
     story.hidden = false;
     document.body.classList.add('story-open');
-    show(0);
+    show(Math.max(0, indexOf(location.hash)));
     story.focus();
   }
-  function close() {
-    story.hidden = true;
-    document.body.classList.remove('story-open');
-    page.forEach(function (e) { e.inert = false; });
-    window.scrollTo(0, 0);
-    heading.focus();
-  }
+  // Leaving the story goes to the summary. Going back returns to the card that was showing.
+  function close() { location.assign(SUMMARY); }
 
   bar.addEventListener('animationend', function (e) {
     if (e.target.parentNode !== segs[current]) { return; }
@@ -650,12 +668,12 @@
     story.classList.remove('paused');
   }
   frame.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('button')) { return; }
+    if (e.target.closest('a, button')) { return; }
     held = false;
     holdTimer = setTimeout(function () { held = true; story.classList.add('paused'); }, HOLD_MS);
   });
   frame.addEventListener('pointerup', function (e) {
-    if (e.target.closest('button')) { return; }
+    if (e.target.closest('a, button')) { return; }
     var wasHeld = held;
     held = false;
     release();
@@ -670,23 +688,21 @@
 
   document.addEventListener('keydown', function (e) {
     if (story.hidden) { return; }
-    var onButton = e.target.closest && e.target.closest('button');
+    var onButton = e.target.closest && e.target.closest('a, button');
     if (e.key === 'ArrowRight' || (e.key === ' ' && !onButton)) { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
     else if (e.key === 'Escape') { close(); }
   });
 
-  document.getElementById('story-skip').addEventListener('click', close);
-  document.getElementById('story-done').addEventListener('click', close);
-  replay.addEventListener('click', open);
-  replay.hidden = false;
+  window.addEventListener('hashchange', function () {
+    var i = indexOf(location.hash);
+    if (i >= 0 && i !== current) { show(i); }
+  });
+  // Coming back from the summary may restore this page as it was left: start the card again.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { show(current); } });
   open();
 })();
 </script>
-
-<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
-</body>
-</html>
 {{ end }}
 
 {{ define "spark" }}{{ with . }}{{ $h := . }}{{ $max := .MaxCount }}

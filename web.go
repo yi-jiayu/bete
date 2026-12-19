@@ -56,7 +56,8 @@ type RecapWeb struct {
 }
 
 func (h RecapWeb) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /recap", h.handleRecap)
+	mux.HandleFunc("GET /recap", h.handlePage("recap"))
+	mux.HandleFunc("GET /recap/summary", h.handlePage("summary"))
 	mux.HandleFunc("POST /recap/login", h.handleLogin)
 	mux.HandleFunc("POST /recap/logout", h.handleLogout)
 }
@@ -66,7 +67,13 @@ type loginPageData struct {
 	Error string
 }
 
-func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request) {
+// handlePage serves the signed-in user's recap with the named template: "recap" plays the story
+// cards, and "summary" shows every stat in one page.
+func (h RecapWeb) handlePage(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { h.handleRecap(w, r, name) }
+}
+
+func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Cache-Control", "no-store")
 	userID, ok := h.Sessions.UserID(r)
 	if !ok {
@@ -87,7 +94,7 @@ func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	recap := ComputeRecap(waits, h.Year).WithRanks(dist)
-	h.render(w, http.StatusOK, "recap", recap)
+	h.render(w, http.StatusOK, name, recap)
 }
 
 func (h RecapWeb) handleLogin(w http.ResponseWriter, r *http.Request) {
