@@ -1,17 +1,15 @@
 {
 	email YOUR_EMAIL
 	admin off
+	metrics
 }
 
 BETE_HOST {
-	# Access logs hold client IPs, so keep them only briefly. Caddy redacts Cookie and Authorization headers by default.
-	log {
-		output file /var/log/caddy/bete-access.log {
-			roll_size 50MiB
-			roll_keep 5
-			roll_keep_for 14d
-		}
-	}
-
+	log
 	reverse_proxy localhost:8080
+}
+
+# Prometheus metrics for Caddy itself. Never expose this outside the host.
+http://localhost:2020 {
+	metrics
 }

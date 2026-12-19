@@ -24,24 +24,27 @@ Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) forwards eve
 its public routes on that port:
 
 ```
-bete.jiayu.io {
-	log {
-		output file /var/log/caddy/bete-access.log {
-			roll_size 50MiB
-			roll_keep 5
-			roll_keep_for 14d
-		}
-	}
+{
+	metrics
+}
 
+bete.jiayu.io {
+	log
 	reverse_proxy localhost:8080
+}
+
+http://localhost:2020 {
+	metrics
 }
 ```
 
-Access logs are JSON lines in `/var/log/caddy/bete-access.log` (`tail -f` it as root, or pipe through `jq`). They
-contain client IPs and request paths, so they are kept for 14 days at most. Caddy redacts `Cookie`, `Set-Cookie` and
+`log` writes JSON access logs to stderr, so they go to journald with Caddy's other logs
+(`journalctl -u caddy`) and share its size and retention limits. Caddy redacts `Cookie`, `Set-Cookie` and
 `Authorization` headers by default; don't turn on `log_credentials`.
 
-Metrics are on a separate listener, `localhost:9091` (`curl localhost:9091/metrics` on the host). Never proxy it.
+The bot's metrics are on a separate listener, `localhost:9091` (`curl localhost:9091/metrics` on the host). Caddy's
+own Prometheus metrics (request counts, latencies and sizes, and upstream health) are on `localhost:2020/metrics`,
+because the admin API that would normally serve them is off. Never proxy either of them.
 
 After editing it, run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then
 `systemctl reload caddy` as root.
@@ -110,3 +113,4 @@ Afterwards, `select version, dirty from schema_migrations` should show the newes
 * Logging in shows your own recap.
 * Port 8080 isn't reachable from outside the host.
 * `https://bete.jiayu.io/metrics` returns 404, and `curl localhost:9091/metrics` on the host returns metrics.
+* `curl -s localhost:2020/metrics | grep caddy_http_requests_total` on the host shows request counts.
