@@ -239,7 +239,9 @@ func TestRecap_WithRanks(t *testing.T) {
 		ActiveDays: []int{2, 2, 2, 2},
 		Stops:      []int{1, 1, 1, 2},
 		Refreshes:  []float64{0, 0.5, 1.5, 2},
+		Everyone:   Totals{Waits: 10, DistinctStops: 3, Refreshes: 4},
 	})
+	assert.Equal(t, Totals{Waits: 10, DistinctStops: 3, Refreshes: 4}, got.Everyone)
 	assert.Equal(t, Ranks{Waits: 63, ActiveDays: 50, DistinctStops: 13, Refreshes: 88}, got.Ranks)
 	require.NotNil(t, got.Histograms.Refreshes)
 	assert.Equal(t, 0, got.Histograms.Refreshes.You)
@@ -248,7 +250,9 @@ func TestRecap_WithRanks(t *testing.T) {
 	assert.Nil(t, got.Histograms.ActiveDays, "everyone used it on the same number of days")
 	assert.Equal(t, Histograms{}, r.Histograms, "the original is unchanged")
 	assert.Equal(t, Ranks{}, r.Ranks, "the original is unchanged")
-	assert.Equal(t, Ranks{}, ComputeRecap(nil, 2026).WithRanks(Distribution{Waits: []int{1}}).Ranks)
+	empty := ComputeRecap(nil, 2026).WithRanks(Distribution{Waits: []int{1}, Everyone: Totals{Waits: 1}})
+	assert.Equal(t, Ranks{}, empty.Ranks)
+	assert.Equal(t, Totals{Waits: 1}, empty.Everyone, "a recap with no waits still gets everyone's totals")
 }
 
 func TestSQLRecapRepository_Distribution(t *testing.T) {
@@ -279,6 +283,7 @@ func TestSQLRecapRepository_Distribution(t *testing.T) {
 	assert.ElementsMatch(t, []int{2, 1}, d.Stops)
 	// a: 4 checks over 3 waits; b: 2 checks over 2 waits.
 	assert.ElementsMatch(t, []float64{1.0 / 3, 0}, d.Refreshes)
+	assert.Equal(t, Totals{Waits: 5, DistinctStops: 2, Refreshes: 1}, d.Everyone)
 }
 
 func TestNewHistogram(t *testing.T) {

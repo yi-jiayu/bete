@@ -127,6 +127,14 @@ select count(*),
 from waits
 group by user_id`
 
+// distinctStopsQuery counts the stops anyone checked in [$1, $2).
+const distinctStopsQuery = `
+select count(distinct data ->> 'stop_id')
+from user_activity
+where ts >= $1
+  and ts < $2
+  and data ->> 'stop_id' is not null`
+
 func (r SQLRecapRepository) Distribution(ctx context.Context, from, to time.Time) (Distribution, error) {
 	rows, err := r.DB.Query(distributionQuery, from, to, int64(waitGap/time.Second))
 	if err != nil {
@@ -143,9 +151,14 @@ func (r SQLRecapRepository) Distribution(ctx context.Context, from, to time.Time
 		d.ActiveDays = append(d.ActiveDays, days)
 		d.Stops = append(d.Stops, stops)
 		d.Refreshes = append(d.Refreshes, avgRefreshes(checks, waits))
+		d.Everyone.Waits += waits
+		d.Everyone.Refreshes += checks - waits
 	}
 	if err := rows.Err(); err != nil {
 		return d, errors.Wrap(err, "error iterating distribution")
+	}
+	if err := r.DB.QueryRow(distinctStopsQuery, from, to).Scan(&d.Everyone.DistinctStops); err != nil {
+		return d, errors.Wrap(err, "error counting distinct stops")
 	}
 	return d, nil
 }
@@ -157,6 +170,17 @@ type Distribution struct {
 	Stops      []int
 	// Refreshes is each user's average number of refreshes per wait.
 	Refreshes []float64
+	// Everyone adds up every user's waits.
+	Everyone Totals
+}
+
+// Totals adds up the waits of every user.
+type Totals struct {
+	Waits int
+	// DistinctStops is how many different stops anyone checked.
+	DistinctStops int
+	// Refreshes is how many times anyone checked a stop again during a wait.
+	Refreshes int
 }
 
 // avgRefreshes is the average number of checks after the first, per wait.
@@ -211,8 +235,10 @@ type Ranks struct {
 	Refreshes     Rank
 }
 
-// WithRanks returns the recap with its ranks filled in from d.
+// WithRanks returns the recap with its ranks and everyone's totals filled in from d. A recap with no
+// waits gets only the totals.
 func (r Recap) WithRanks(d Distribution) Recap {
+	r.Everyone = d.Everyone
 	if r.Waits == 0 {
 		return r
 	}
@@ -367,6 +393,8 @@ type Recap struct {
 
 	// Ranks is zero unless WithRanks was called.
 	Ranks Ranks
+	// Everyone is zero unless WithRanks was called.
+	Everyone Totals
 	// Histograms is zero unless WithRanks was called.
 	Histograms Histograms
 

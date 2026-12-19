@@ -123,7 +123,7 @@ func TestRecapWeb_Login(t *testing.T) {
 }
 
 func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
-	recaps := &fakeRecaps{dist: Distribution{Waits: []int{0, 1, 2}, ActiveDays: []int{0, 1, 2}, Stops: []int{0, 1, 2}}, waits: []Wait{
+	recaps := &fakeRecaps{dist: Distribution{Waits: []int{0, 1, 2}, ActiveDays: []int{0, 1, 2}, Stops: []int{0, 1, 2}, Everyone: Totals{Waits: 12345}}, waits: []Wait{
 		{StopID: "83129", StopDescription: "Aft Ji Xiang Ct", RoadName: "Telok Kurau Rd", Start: sgtTime(5, 26, 9, 0), End: sgtTime(5, 26, 9, 4), Events: 3},
 	}}
 	h, mux := newTestRecapWeb(fakeLogin{}, recaps)
@@ -148,16 +148,35 @@ func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
 	assert.Contains(t, body, `style="width: 100%"`, "the top stop's bar is full width")
 	assert.Contains(t, body, `"days":[`)
 	assert.Contains(t, body, "you refreshed 2 times!")
+	assert.Contains(t, body, "Here's how it went for everyone else")
+	assert.Contains(t, body, `data-digits="12,345"`)
+	assert.Contains(t, body, "See all your stats")
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 }
 
 func TestRecapWeb_EmptyRecap(t *testing.T) {
-	h, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{})
+	h, mux := newTestRecapWeb(fakeLogin{}, &fakeRecaps{dist: Distribution{Everyone: Totals{Waits: 1000, DistinctStops: 20, Refreshes: 1}}})
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, loggedIn(h, 7, httptest.NewRequest("GET", "/recap", nil)))
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "No bus waits recorded for 2026")
-	assert.NotContains(t, w.Body.String(), `id="story"`)
+	body := w.Body.String()
+	assert.Contains(t, body, "No bus waits recorded for 2026")
+	// The story still shows the user's zeroes, then how everyone else did.
+	assert.Contains(t, body, `id="story"`)
+	assert.Contains(t, body, `data-digits="0"`)
+	assert.NotContains(t, body, "Your most frequented stop")
+	assert.NotContains(t, body, "On average you refreshed")
+	assert.Contains(t, body, "Here's how it went for everyone else")
+	assert.Contains(t, body, `data-digits="1,000"`)
+	assert.Contains(t, body, "<p>time</p>", "everyone refreshed once")
+	assert.NotContains(t, body, "See all your stats")
+	assert.NotContains(t, body, `class="stats"`)
+}
+
+func TestThousands(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 46685: "46,685", 1234567: "1,234,567", -1234: "-1,234"} {
+		assert.Equal(t, want, thousands(n))
+	}
 }
 
 func TestRecapWeb_RepositoryError(t *testing.T) {

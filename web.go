@@ -6,13 +6,14 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 )
 
 //go:embed web/*.html
 var webFS embed.FS
 
-var webTemplates = template.Must(template.New("web").Funcs(template.FuncMap{"percent": percent}).ParseFS(webFS, "web/*.html"))
+var webTemplates = template.Must(template.New("web").Funcs(template.FuncMap{"percent": percent, "thousands": thousands}).ParseFS(webFS, "web/*.html"))
 
 // percent is n as a whole percentage of max, or 0 if max isn't positive.
 func percent(n, max int) int {
@@ -20,6 +21,18 @@ func percent(n, max int) int {
 		return 0
 	}
 	return n * 100 / max
+}
+
+// thousands formats n with commas between groups of three digits, like 12,345.
+func thousands(n int) string {
+	s := strconv.Itoa(n)
+	if n < 0 {
+		return "-" + thousands(-n)
+	}
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // Duration is how long the wait lasted, from its first to its last check.
@@ -67,16 +80,13 @@ func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 		return
 	}
-	recap := ComputeRecap(waits, h.Year)
-	if recap.Waits > 0 {
-		dist, err := h.Recaps.Distribution(r.Context(), from, from.AddDate(1, 0, 0))
-		if err != nil {
-			log.Printf("error getting distribution for recap: %+v", err)
-			http.Error(w, "Something went wrong.", http.StatusInternalServerError)
-			return
-		}
-		recap = recap.WithRanks(dist)
+	dist, err := h.Recaps.Distribution(r.Context(), from, from.AddDate(1, 0, 0))
+	if err != nil {
+		log.Printf("error getting distribution for recap: %+v", err)
+		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+		return
 	}
+	recap := ComputeRecap(waits, h.Year).WithRanks(dist)
 	h.render(w, http.StatusOK, "recap", recap)
 }
 

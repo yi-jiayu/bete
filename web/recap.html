@@ -92,7 +92,7 @@
   #story[hidden], .card[hidden], #replay[hidden] { display: none; }
   body.story-open { overflow: hidden; }
   #story { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; background: #000; outline: none; }
-  #story .frame { position: relative; width: 100%; max-width: min(100vw, 56.25vh); height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #story .frame { position: relative; width: 100%; max-width: min(100vw, 56.25vh); height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; container-type: inline-size; }
   .progress { position: absolute; top: .6rem; left: .75rem; right: .75rem; z-index: 2; display: flex; gap: 4px; }
   .seg-p { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
   .seg-p i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
@@ -107,7 +107,9 @@
   .card:nth-of-type(6n+1) { background: #1f3a93; } .card:nth-of-type(6n+2) { background: #b5381a; } .card:nth-of-type(6n+3) { background: #0b7a5f; }
   .card:nth-of-type(6n+4) { background: #6b2fa3; } .card:nth-of-type(6n+5) { background: #a3205f; } .card:nth-of-type(6n) { background: #8a5a00; }
   .card.dark { background: #191919; --h0: #303030; --h1: #0f4a96; --h2: #2370cd; --h3: #6aabf1; --h4: #b6d5f8; --text-secondary: #9c9c9c; }
-  .card .big { font-size: min(26vw, 7rem); font-weight: 800; line-height: 1; }
+  .card .big { font-size: min(26cqi, 7rem); font-weight: 800; line-height: 1; white-space: nowrap; }
+  /* Numbers long enough to need a comma are a size smaller, so they fit on one line. */
+  .card .big[data-digits*=","] { font-size: min(19cqi, 5.5rem); }
   .card .emoji { font-size: 4rem; line-height: 1; }
   .card .title { font-size: 2.25rem; font-weight: 800; line-height: 1.15; }
   .card .name { font-size: 1.9rem; font-weight: 800; line-height: 1.2; }
@@ -145,12 +147,19 @@
      --v is the position of the digit on the reel. A 0 is last so that no other digit passes through one. */
   .digit { display: inline-block; height: 1em; line-height: 1; overflow: hidden; vertical-align: top; font-variant-numeric: tabular-nums; }
   .reel { display: flex; flex-direction: column; transform: translateY(calc(var(--v) * -100% / 11));
-    animation: roll .9s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--p) * 110ms); }
+    animation: roll .9s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--d, 0s) + var(--p) * 110ms); }
   .reel span { display: block; height: 1em; }
+  .sep { display: block; height: 1em; animation: sep-in .9s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--d, 0s) + var(--p) * 110ms); }
+  /* The everyone-else card shows its numbers one after another: each block rises in after its --d, then its digits roll. */
+  .card.agg { gap: 3rem; }
+  .card.agg > div { display: flex; flex-direction: column; gap: .3rem; animation: rise .6s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: var(--d); }
+  .card.agg .big[data-digits] { font-size: min(17cqi, 4.5rem); }
+  @keyframes rise { from { opacity: 0; transform: translateY(1rem); } }
+  @keyframes sep-in { from { transform: translateY(100%); } }
   @keyframes roll { from { transform: translateY(0); } }
   @keyframes grow-y { from { transform: scaleY(0); } }
   .hour-axis { width: 100%; display: flex; justify-content: space-between; font-size: .7rem; opacity: .8; }
-  @media (prefers-reduced-motion: reduce) { .bars .bar i, .hours i, .heat.sweep i, .reel { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .bars .bar i, .hours i, .heat.sweep i, .reel, .sep, .card.agg > div { animation: none; } }
   button#replay { font: inherit; font-size: .9rem; margin: .5rem 0; cursor: pointer; }
 </style>
 </head>
@@ -168,9 +177,7 @@
 
 {{ define "recap" }}{{ template "head" }}
 <h1 id="top" tabindex="-1">Your {{ .Year }} on Bus Eta Bot</h1>
-{{ if eq .Waits 0 }}
-<p>No bus waits recorded for {{ .Year }}.</p>
-{{ else }}
+{{ if eq .Waits 0 }}<p>No bus waits recorded for {{ .Year }}.</p>{{ end }}
 <div id="story" role="dialog" aria-modal="true" aria-label="Your {{ .Year }} recap" tabindex="-1" hidden>
   <div class="frame">
     <div class="progress"></div>
@@ -189,10 +196,13 @@
       <p>You used Bus Eta Bot on</p>
       <p class="big" data-digits="{{ .ActiveDays }}">{{ .ActiveDays }}</p>
       <p>day{{ if ne .ActiveDays 1 }}s{{ end }}</p>
+      {{ if gt .Waits 0 }}
       <p class="small">{{ .FirstSeen.Format "2 Jan" }} to {{ .LastSeen.Format "2 Jan" }}</p>
       {{ with .Ranks.ActiveDays }}<p class="rank">{{ . }}</p>{{ end }}
       <div class="heat-wrap" id="story-heatmap"></div>
+      {{ end }}
     </section>
+    {{ if gt .Waits 0 }}
     {{ with index .TopStops 0 }}
     <section class="card" aria-roledescription="slide">
       <p>Your most frequented stop</p>
@@ -242,13 +252,38 @@
       <p class="small">You didn't need to refresh at all {{ .SingleCheckWaits }} time{{ if ne .SingleCheckWaits 1 }}s{{ end }}.</p>
       {{ with .LongestWait }}{{ if gt .Events 1 }}<p class="small">But on {{ .Start.Format "Mon 2 Jan" }}, at {{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}, you refreshed {{ .Refreshes }} time{{ if ne .Refreshes 1 }}s{{ end }}!</p>{{ end }}{{ end }}
     </section>
+    {{ end }}
+    <section class="card dark" aria-roledescription="slide">
+      <p>That was your {{ .Year }}</p>
+      <p class="title">Here's how it went for everyone else</p>
+    </section>
+    <section class="card agg" aria-roledescription="slide">
+      <div style="--d: 0s">
+        <p>Together, everyone waited for a bus</p>
+        <p class="big" data-digits="{{ thousands .Everyone.Waits }}">{{ thousands .Everyone.Waits }}</p>
+        <p>time{{ if ne .Everyone.Waits 1 }}s{{ end }}</p>
+      </div>
+      <div style="--d: .6s">
+        <p>We checked arrivals for</p>
+        <p class="big" data-digits="{{ thousands .Everyone.DistinctStops }}">{{ thousands .Everyone.DistinctStops }}</p>
+        <p>different bus stop{{ if ne .Everyone.DistinctStops 1 }}s{{ end }}</p>
+      </div>
+      <div style="--d: 1.2s">
+        <p>And hit the refresh button</p>
+        <p class="big" data-digits="{{ thousands .Everyone.Refreshes }}">{{ thousands .Everyone.Refreshes }}</p>
+        <p>time{{ if ne .Everyone.Refreshes 1 }}s{{ end }}</p>
+      </div>
+    </section>
     <section class="card" aria-roledescription="slide">
-      <p class="title">That's your {{ .Year }}</p>
-      <button type="button" class="done" id="story-done">See all your stats</button>
+      <p class="emoji" aria-hidden="true">🚌</p>
+      <p class="title">Thanks for using Bus Eta Bot!</p>
+      <p>See you next year!</p>
+      <button type="button" class="done" id="story-done">{{ if gt .Waits 0 }}See all your stats{{ else }}Done{{ end }}</button>
     </section>
   </div>
 </div>
 <button type="button" id="replay" hidden>Replay your recap</button>
+{{ if gt .Waits 0 }}
 <div class="stats">
   <div class="stat"><span>Waited for a bus</span><b>{{ .Waits }}</b><span>time{{ if ne .Waits 1 }}s{{ end }}</span><small>{{ .Ranks.Waits }}</small>{{ template "spark" .Histograms.Waits }}</div>
   <div class="stat"><span>Used Bus Eta Bot on</span><b>{{ .ActiveDays }}</b><span>day{{ if ne .ActiveDays 1 }}s{{ end }}</span><small>{{ .Ranks.ActiveDays }}</small>{{ template "spark" .Histograms.ActiveDays }}</div>
@@ -494,6 +529,13 @@
   });
   render();
 
+  heatmap(document.getElementById('story-heatmap'), data.year, false, true).update(sumDays(data.stops.map(function (_, i) { return i; })));
+})();
+</script>
+{{ end }}
+
+<script>
+(function () {
   var story = document.getElementById('story');
   var frame = story.querySelector('.frame');
   var cards = Array.prototype.slice.call(story.querySelectorAll('.card'));
@@ -507,8 +549,6 @@
   // A tap just after a card advances by itself was most likely meant for the previous card, so it is ignored.
   var TAP_GRACE_MS = 500;
   var advancedAt = 0;
-
-  heatmap(document.getElementById('story-heatmap'), data.year, false, true).update(sumDays(data.stops.map(function (_, i) { return i; })));
 
   var segs = cards.map(function (card, i) {
     card.setAttribute('aria-label', (i + 1) + ' of ' + cards.length);
@@ -528,16 +568,29 @@
     node.textContent = '';
     node.setAttribute('role', 'img');
     node.setAttribute('aria-label', text);
-    // A time's hours and minutes roll at the same time, each starting from its last digit.
+    // A time's hours and minutes roll at the same time, each starting from its last digit. A comma moves in
+    // with the digit to its left.
     var group = 0;
     var places = [];
     for (var j = text.length - 1; j >= 0; j--) {
-      if (text[j] === ':') { group = 0; places[j] = 0; } else { places[j] = group++; }
+      if (text[j] === ':') { group = 0; places[j] = 0; }
+      else if (text[j] === ',') { places[j] = group; }
+      else { places[j] = group++; }
     }
     text.split('').forEach(function (ch, i) {
       var isDigit = ch >= '0' && ch <= '9';
       var place = document.createElement('span');
       place.setAttribute('aria-hidden', 'true');
+      if (ch === ',') {
+        place.className = 'digit';
+        var sep = document.createElement('span');
+        sep.className = 'sep';
+        sep.style.setProperty('--p', String(places[i]));
+        sep.textContent = ch;
+        place.appendChild(sep);
+        node.appendChild(place);
+        return;
+      }
       if (!isDigit) {
         place.textContent = ch;
         node.appendChild(place);
@@ -630,7 +683,6 @@
   open();
 })();
 </script>
-{{ end }}
 
 <form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
 </body>
