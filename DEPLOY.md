@@ -13,23 +13,23 @@ The service reads `/home/bete/bete/.env` (see [INSTALL.md](INSTALL.md)). Beyond 
 | `ENVIRONMENT` | `production` | Enables `Secure` session cookies and forbids the dev login. |
 | `HOST` | `localhost` | `production` otherwise binds all interfaces. Caddy is the only public entry point. |
 | `RECAP_LOGIN` | unset | Defaults to `telegram`. `dev` is refused unless `ENVIRONMENT=development`. |
+| `METRICS_ADDR` | unset | Defaults to `localhost:9091`. Must not be reachable from outside the host. |
 
 The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the number before the `:` in
 `TELEGRAM_BOT_TOKEN`. In the @BotFather mini app, choose the bot, then **Login Widget**, and list
 `https://bete.jiayu.io` under **Allowed URLs**. The site must not send
 `Cross-Origin-Opener-Policy: same-origin`, because the login popup needs cross-window messaging.
 
-Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) must route the webhook, the home page, the data
-export and deletion, and the recap. Don't proxy everything: `/metrics` is served on the same port and must stay private.
+Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) forwards everything to the bot, which serves only
+its public routes on that port:
 
 ```
 bete.jiayu.io {
-	reverse_proxy /telegram/updates localhost:8080
-	reverse_proxy / localhost:8080
-	reverse_proxy /mydata* localhost:8080
-	reverse_proxy /recap* localhost:8080
+	reverse_proxy localhost:8080
 }
 ```
+
+Metrics are on a separate listener, `localhost:9091` (`curl localhost:9091/metrics` on the host). Never proxy it.
 
 After editing it, run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then
 `systemctl reload caddy` as root.
@@ -97,3 +97,4 @@ Afterwards, `select version, dirty from schema_migrations` should show the newes
 * `https://bete.jiayu.io/recap` returns 200 and shows the Telegram login button.
 * Logging in shows your own recap.
 * Port 8080 isn't reachable from outside the host.
+* `https://bete.jiayu.io/metrics` returns 404, and `curl localhost:9091/metrics` on the host returns metrics.

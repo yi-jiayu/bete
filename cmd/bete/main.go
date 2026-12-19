@@ -106,7 +106,10 @@ func main() {
 		DataMall:               dm,
 		Telegram:               bot,
 	}
-	http.Handle(
+	// public is everything Caddy forwards to, which is every path. Only routes registered here are public: nothing
+	// is served from http.DefaultServeMux, where imported packages (net/http/pprof, for one) can register handlers.
+	public := http.NewServeMux()
+	public.Handle(
 		"/telegram/updates",
 		promhttp.InstrumentHandlerDuration(
 			httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/telegram/updates"}),
@@ -139,14 +142,27 @@ func main() {
 			webMux,
 		)
 	}
-	http.Handle("/{$}", instrumentWeb("/"))
+	public.Handle("/{$}", instrumentWeb("/"))
 	mydataHandler := instrumentWeb("/mydata")
-	http.Handle("/mydata", mydataHandler)
-	http.Handle("/mydata/", mydataHandler)
+	public.Handle("/mydata", mydataHandler)
+	public.Handle("/mydata/", mydataHandler)
 	recapHandler := instrumentWeb("/recap")
-	http.Handle("/recap", recapHandler)
-	http.Handle("/recap/", recapHandler)
-	http.Handle("/metrics", promhttp.Handler())
+	public.Handle("/recap", recapHandler)
+	public.Handle("/recap/", recapHandler)
+
+	// Metrics get their own listener, on localhost unless METRICS_ADDR says otherwise, so they're never public.
+	metricsAddr := os.Getenv("METRICS_ADDR")
+	if metricsAddr == "" {
+		metricsAddr = "localhost:9091"
+	}
+	go func() {
+		metrics := http.NewServeMux()
+		metrics.Handle("/metrics", promhttp.Handler())
+		log.Printf("serving metrics on %s", metricsAddr)
+		// A metrics failure shouldn't take the bot down, so this only logs.
+		log.Printf("error serving metrics: %v", http.ListenAndServe(metricsAddr, metrics))
+	}()
+
 	host, hostSet := os.LookupEnv("HOST")
 	if !hostSet && environment == "development" {
 		host = "localhost"
@@ -157,5 +173,5 @@ func main() {
 	}
 	addr := fmt.Sprintf("%s:%s", host, port)
 	log.Printf("listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, nil))
+	log.Fatal(http.ListenAndServe(addr, public))
 }

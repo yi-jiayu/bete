@@ -5,7 +5,4 @@
 
 BETE_HOST
 
-reverse_proxy /telegram/updates localhost:8080
-reverse_proxy / localhost:8080
-reverse_proxy /mydata* localhost:8080
-reverse_proxy /recap* localhost:8080
+reverse_proxy localhost:8080
