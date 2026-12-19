@@ -102,7 +102,9 @@ func (h Web) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 		return
 	}
 	year := RecapYear(h.Clock.Now())
-	h.recordActivity(r.Context(), userID, RecapViewedActivity{Year: year, Source: src})
+	if !(name == "summary" && fromStory(r)) {
+		h.recordActivity(r.Context(), userID, RecapViewedActivity{Year: year, Source: src})
+	}
 	from := time.Date(year, time.January, 1, 0, 0, 0, 0, sgt)
 	waits, err := h.Recaps.Waits(r.Context(), userID, from, from.AddDate(1, 0, 0))
 	if err != nil {
@@ -214,6 +216,13 @@ func (h Web) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Sessions.Clear(w)
 	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
+}
+
+// fromStory is whether r was sent by the story cards, which open the summary when they close. That view of the
+// recap was recorded when the story loaded, so the summary doesn't record it again.
+func fromStory(r *http.Request) bool {
+	ref, err := url.Parse(r.Referer())
+	return err == nil && ref.Host == r.Host && ref.Path == "/recap"
 }
 
 // isReturnPath says whether path is a page that logging in or out may go back to. Only these, so a forged "return"

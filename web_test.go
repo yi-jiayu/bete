@@ -464,6 +464,23 @@ func TestWeb_RecordsViewsBySource(t *testing.T) {
 	}
 }
 
+func TestWeb_SummaryAfterStoryIsNotAnotherView(t *testing.T) {
+	summary := func(referer string) []recordedActivity {
+		h, mux := newTestWeb(fakeLogin{}, &fakeRecaps{})
+		r := httptest.NewRequest("GET", "/recap/summary", nil)
+		if referer != "" {
+			r.Header.Set("Referer", referer)
+		}
+		mux.ServeHTTP(httptest.NewRecorder(), loggedIn(h, 7, r))
+		return h.Activity.(*fakeActivity).recorded
+	}
+	assert.Empty(t, summary("http://example.com/recap?src=nudge"), "closing the story")
+	view := []recordedActivity{{7, RecapViewedActivity{Year: 2026, Source: "direct"}}}
+	assert.Equal(t, view, summary(""), "opened directly")
+	assert.Equal(t, view, summary("http://example.com/"), "from the home page")
+	assert.Equal(t, view, summary("https://elsewhere.example/recap"), "from another site")
+}
+
 func TestWeb_SourceSurvivesLogin(t *testing.T) {
 	h, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
 
