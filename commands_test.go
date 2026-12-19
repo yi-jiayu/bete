@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/yi-jiayu/ted"
@@ -76,6 +77,39 @@ func TestBete_handlePrivacyCommand(t *testing.T) {
 		},
 	}
 	b.HandleUpdate(context.Background(), update)
+}
+
+func TestBete_handleRecapCommand(t *testing.T) {
+	for _, tc := range []struct{ recapURL, want string }{
+		{"https://example.com/recap", "https://example.com/recap"},
+		{"", "https://bus.jiayu.io/recap"},
+	} {
+		b, finish := newMockBete(t)
+		b.RecapURL = tc.recapURL
+		b.Clock.(*MockClock).EXPECT().Now().Return(time.Date(2027, 1, 10, 9, 0, 0, 0, sgt)).AnyTimes()
+
+		chatID := randomInt64ID()
+		b.Telegram.(*MockTelegram).EXPECT().Do(ted.SendMessageRequest{
+			ChatID: chatID,
+			Text:   "See how you used Bus Eta Bot in 2026.",
+			ReplyMarkup: ted.InlineKeyboardMarkup{
+				InlineKeyboard: [][]ted.InlineKeyboardButton{
+					{{Text: "Open your recap", URL: tc.want}},
+				},
+			},
+		}).Return(ted.Response{}, nil)
+
+		b.HandleUpdate(context.Background(), ted.Update{
+			Message: &ted.Message{
+				ID:       randomID(),
+				From:     &ted.User{ID: randomInt64ID()},
+				Chat:     ted.Chat{ID: chatID, Type: "private"},
+				Text:     "/recap",
+				Entities: []ted.MessageEntity{{Type: "bot_command", Offset: 0, Length: len("/recap")}},
+			},
+		})
+		finish()
+	}
 }
 
 func TestPrivacyMessageUsesOnlyTelegramHTML(t *testing.T) {

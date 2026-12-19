@@ -62,6 +62,7 @@ The currently deployed version of Bus Eta Bot is: <a href="https://github.com/yi
 
 Privacy policy: /privacy`
 	// myDataURL is the web page where users log in with Telegram to download or delete their data.
+	defaultRecapURL         = "https://bus.jiayu.io/recap"
 	myDataURL               = "https://bus.jiayu.io/"
 	stringPrivacyDataButton = "Download or delete my data"
 	stringLocationNearby    = "Here are some bus stops near your location:"

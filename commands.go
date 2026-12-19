@@ -16,6 +16,7 @@ const (
 	commandETA        = "eta"
 	commandTour       = "tour"
 	commandPrivacy    = "privacy"
+	commandRecap      = "recap"
 )
 
 func (b Bete) HandleCommand(ctx context.Context, m *ted.Message, cmd, args string) {
@@ -34,6 +35,8 @@ func (b Bete) HandleCommand(ctx context.Context, m *ted.Message, cmd, args strin
 		b.handleTourCommand(ctx, m)
 	case commandPrivacy:
 		b.handlePrivacyCommand(ctx, m)
+	case commandRecap:
+		b.handleRecapCommand(ctx, m)
 	default:
 		if !isBusStopCodeCommand(cmd) {
 			captureMessage(ctx, "invalid command")
@@ -122,6 +125,24 @@ func (b Bete) handlePrivacyCommand(ctx context.Context, m *ted.Message) {
 		ReplyMarkup: ted.InlineKeyboardMarkup{
 			InlineKeyboard: [][]ted.InlineKeyboardButton{
 				{{Text: stringPrivacyDataButton, URL: myDataURL}},
+			},
+		},
+	}
+	b.send(ctx, req)
+}
+
+// handleRecapCommand links to the recap of the year in season. Unlike the nudge, it works all year round.
+func (b Bete) handleRecapCommand(ctx context.Context, m *ted.Message) {
+	recapURL := b.RecapURL
+	if recapURL == "" {
+		recapURL = defaultRecapURL
+	}
+	req := ted.SendMessageRequest{
+		ChatID: m.Chat.ID,
+		Text:   fmt.Sprintf("See how you used Bus Eta Bot in %d.", RecapYear(b.Clock.Now())),
+		ReplyMarkup: ted.InlineKeyboardMarkup{
+			InlineKeyboard: [][]ted.InlineKeyboardButton{
+				{{Text: "Open your recap", URL: recapURL}},
 			},
 		},
 	}
