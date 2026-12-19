@@ -65,7 +65,6 @@ Create a file called `environment` (fill in everything except `DATABASE_URL`):
 ```
 DATABASE_URL=postgres:///bete?host=/var/run/postgresql
 DATAMALL_ACCOUNT_KEY=
-SENTRY_DSN=
 STREET_VIEW_STATIC_API_KEY=
 TELEGRAM_BOT_TOKEN=
 ENVIRONMENT=production

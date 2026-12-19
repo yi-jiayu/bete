@@ -1,17 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
-
-	"github.com/getsentry/sentry-go"
-	sentryhttp "github.com/getsentry/sentry-go/http"
 
 	_ "github.com/lib/pq"
 
@@ -50,14 +45,11 @@ var (
 func newTelegramWebhookHandler(b bete.Bete) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var update ted.Update
-		var buf bytes.Buffer
-		tee := io.TeeReader(r.Body, &buf)
-		err := json.NewDecoder(tee).Decode(&update)
+		err := json.NewDecoder(r.Body).Decode(&update)
 		if err != nil {
 			log.Printf("error decoding update: %v", err)
 			return
 		}
-		log.Println(buf.String())
 		b.HandleUpdate(r.Context(), update)
 	}
 }
@@ -69,18 +61,6 @@ func init() {
 }
 
 func main() {
-	if err := sentry.Init(sentry.ClientOptions{
-		Release:     commit,
-		Environment: environment,
-		BeforeSend: func(event *sentry.Event, hint *sentry.EventHint) *sentry.Event {
-			if hint.OriginalException != nil {
-				log.Printf("%+v", hint.OriginalException)
-			}
-			return event
-		},
-	}); err != nil {
-		log.Printf("Sentry initialization failed: %v\n", err)
-	}
 	accountKey := os.Getenv("DATAMALL_ACCOUNT_KEY")
 	if accountKey == "" {
 		log.Fatal("DATAMALL_ACCOUNT_KEY environment variable not set")
@@ -126,14 +106,11 @@ func main() {
 		DataMall:               dm,
 		Telegram:               bot,
 	}
-	sentryHandler := sentryhttp.New(sentryhttp.Options{Repanic: true})
 	http.Handle(
 		"/telegram/updates",
-		sentryHandler.Handle(
-			promhttp.InstrumentHandlerDuration(
-				httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/telegram/updates"}),
-				newTelegramWebhookHandler(b),
-			),
+		promhttp.InstrumentHandlerDuration(
+			httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/telegram/updates"}),
+			newTelegramWebhookHandler(b),
 		),
 	)
 	login, err := bete.ChooseLoginMethod(bete.LoginConfig{
@@ -155,11 +132,9 @@ func main() {
 	}
 	recapMux := http.NewServeMux()
 	recap.Register(recapMux)
-	recapHandler := sentryHandler.Handle(
-		promhttp.InstrumentHandlerDuration(
-			httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/recap"}),
-			recapMux,
-		),
+	recapHandler := promhttp.InstrumentHandlerDuration(
+		httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/recap"}),
+		recapMux,
 	)
 	http.Handle("/recap", recapHandler)
 	http.Handle("/recap/", recapHandler)

@@ -3,10 +3,8 @@ package bete
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 
-	"github.com/getsentry/sentry-go"
 	"github.com/pkg/errors"
 	"github.com/yi-jiayu/datamall/v3"
 	"github.com/yi-jiayu/ted"
@@ -43,36 +41,23 @@ type Bete struct {
 	Telegram     Telegram
 }
 
-func sentrySetUser(ctx context.Context, id int64) {
-	if hub := sentry.GetHubFromContext(ctx); hub != nil {
-		hub.ConfigureScope(func(scope *sentry.Scope) {
-			scope.SetUser(sentry.User{
-				ID: strconv.FormatInt(id, 10),
-			})
-		})
-	}
-}
-
 func (b Bete) HandleUpdate(ctx context.Context, u ted.Update) {
+	logUpdate(u)
 	switch {
 	case u.Message != nil:
-		sentrySetUser(ctx, u.Message.From.ID)
 		telegramUpdatesTotal.WithLabelValues("message").Inc()
 
 		b.HandleMessage(ctx, u.Message)
 	case u.CallbackQuery != nil:
-		sentrySetUser(ctx, u.CallbackQuery.From.ID)
 		telegramUpdatesTotal.WithLabelValues("callback_query").Inc()
 
 		b.HandleCallbackQuery(ctx, u.CallbackQuery)
 	case u.InlineQuery != nil:
 		telegramUpdatesTotal.WithLabelValues("inline_query").Inc()
-		sentrySetUser(ctx, u.InlineQuery.From.ID)
 
 		b.HandleInlineQuery(ctx, u.InlineQuery)
 	case u.ChosenInlineResult != nil:
 		telegramUpdatesTotal.WithLabelValues("chosen_inline_result").Inc()
-		sentrySetUser(ctx, u.ChosenInlineResult.From.ID)
 
 		b.HandleChosenInlineResult(ctx, u.ChosenInlineResult)
 	}
