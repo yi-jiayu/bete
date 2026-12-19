@@ -167,3 +167,39 @@ func TestBlastRecapNotice(t *testing.T) {
 	assert.Equal(t, "blast", notices.claimed[fmt.Sprintf("recap-2026/%d", reachable)])
 	assert.NotContains(t, notices.claimed, fmt.Sprintf("recap-2026/%d", blocked))
 }
+
+func TestBete_maybeNudgeRecap_OnlyPilotUsers(t *testing.T) {
+	userID := randomInt64ID()
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, sgt)
+
+	t.Run("others are not nudged", func(t *testing.T) {
+		b, notices, finish := nudgeBete(t, now, userID, 5)
+		defer finish()
+		b.RecapPilot = map[int64]bool{userID + 1: true}
+		b.Telegram.(*MockTelegram).EXPECT().Do(gomock.Any()).Times(0)
+
+		b.maybeNudgeRecap(context.Background(), userID)
+		assert.Empty(t, notices.claimed, "they can still be nudged once the pilot is over")
+	})
+	t.Run("pilot users are", func(t *testing.T) {
+		b, _, finish := nudgeBete(t, now, userID, 5)
+		defer finish()
+		b.RecapPilot = map[int64]bool{userID: true}
+		b.Telegram.(*MockTelegram).EXPECT().Do(gomock.Any()).Return(ted.Response{}, nil).Times(1)
+
+		b.maybeNudgeRecap(context.Background(), userID)
+	})
+}
+
+func TestParseUserIDs(t *testing.T) {
+	ids, err := ParseUserIDs(" 123, 456 ,,")
+	assert.NoError(t, err)
+	assert.Equal(t, map[int64]bool{123: true, 456: true}, ids)
+
+	ids, err = ParseUserIDs("")
+	assert.NoError(t, err)
+	assert.Empty(t, ids, "unset means everyone")
+
+	_, err = ParseUserIDs("123;456")
+	assert.Error(t, err)
+}

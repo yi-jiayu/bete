@@ -112,6 +112,14 @@ func main() {
 	if b.RecapURL == "" {
 		log.Println("warning: RECAP_URL environment variable not set, so users won't be told about their recap")
 	}
+	// A malformed list stops the server rather than nudging everyone.
+	b.RecapPilot, err = bete.ParseUserIDs(os.Getenv("RECAP_PILOT_USER_IDS"))
+	if err != nil {
+		log.Fatalf("error parsing RECAP_PILOT_USER_IDS: %v", err)
+	}
+	if len(b.RecapPilot) > 0 {
+		log.Printf("recap nudge limited to %d pilot users", len(b.RecapPilot))
+	}
 	// public is everything Caddy forwards to, which is every path. Only routes registered here are public: nothing
 	// is served from http.DefaultServeMux, where imported packages (net/http/pprof, for one) can register handlers.
 	public := http.NewServeMux()

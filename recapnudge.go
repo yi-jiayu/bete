@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yi-jiayu/ted"
@@ -34,6 +36,24 @@ func RecapNoticeMessage(userID int64, year int, recapURL, via string) ted.SendMe
 	}
 }
 
+// ParseUserIDs parses a comma-separated list of Telegram user IDs, such as
+// "123,456". Spaces around IDs and empty entries are ignored.
+func ParseUserIDs(s string) (map[int64]bool, error) {
+	ids := map[int64]bool{}
+	for _, f := range strings.Split(s, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(f, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid user ID %q", f)
+		}
+		ids[id] = true
+	}
+	return ids, nil
+}
+
 // isForbidden is whether Telegram refused to let the bot message the user, e.g.
 // because they blocked it or have never started a chat with it.
 func isForbidden(err error) bool {
@@ -47,6 +67,9 @@ func isForbidden(err error) bool {
 // whatever the user did has been sent.
 func (b Bete) maybeNudgeRecap(ctx context.Context, userID int64) {
 	if b.Notices == nil || b.Recaps == nil || b.RecapURL == "" {
+		return
+	}
+	if len(b.RecapPilot) > 0 && !b.RecapPilot[userID] {
 		return
 	}
 	now := b.Clock.Now()

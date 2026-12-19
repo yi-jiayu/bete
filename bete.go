@@ -45,6 +45,8 @@ type Bete struct {
 	Notices  NoticeRepository
 	Recaps   ActiveDayCounter
 	RecapURL string
+	// RecapPilot, if not empty, limits the nudge to these users, to try it on a few people first.
+	RecapPilot map[int64]bool
 }
 
 func (b Bete) HandleUpdate(ctx context.Context, u ted.Update) {
