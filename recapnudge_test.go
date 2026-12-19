@@ -59,7 +59,7 @@ func TestBete_maybeNudgeRecap_SendsOnce(t *testing.T) {
 
 	b.Telegram.(*MockTelegram).EXPECT().Do(ted.SendMessageRequest{
 		ChatID: userID,
-		Text:   "🎉 Thanks for using Bus Eta Bot! Your 2026 recap is ready.",
+		Text:   "🎉 Thanks for using Bus Eta Bot! Curious about your year of bus rides? Check out your 2026 recap!",
 		ReplyMarkup: ted.InlineKeyboardMarkup{InlineKeyboard: [][]ted.InlineKeyboardButton{{{
 			Text: "Take a look",
 			URL:  "https://example.com/recap?src=nudge",
@@ -108,7 +108,7 @@ func TestBete_maybeNudgeRecap_NextYear(t *testing.T) {
 	b, notices, finish := nudgeBete(t, time.Date(2027, 12, 21, 9, 0, 0, 0, sgt), userID, 5)
 	defer finish()
 	b.Telegram.(*MockTelegram).EXPECT().Do(gomock.Any()).DoAndReturn(func(req ted.Request) (ted.Response, error) {
-		assert.Contains(t, req.(ted.SendMessageRequest).Text, "Your 2027 recap")
+		assert.Contains(t, req.(ted.SendMessageRequest).Text, "your 2027 recap")
 		return ted.Response{}, nil
 	})
 	b.maybeNudgeRecap(context.Background(), userID)
