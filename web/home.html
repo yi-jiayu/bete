@@ -45,7 +45,7 @@
   <button type="submit">Delete my data</button>
 </form>
 
-<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
+<form class="logout" method="post" action="/recap/logout"><input type="hidden" name="return" value="/"><button type="submit">Log out</button></form>
 {{ else }}
 <p>Log in to see your recap, or to download or delete your data.</p>
 {{ .Form }}

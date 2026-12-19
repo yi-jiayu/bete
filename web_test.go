@@ -296,6 +296,39 @@ func TestWeb_Privacy(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `href="/privacy"`, "the home page links to it")
 }
 
+func TestWeb_LoginReturnsToFormsReturnField(t *testing.T) {
+	_, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
+	post := func(path, ret, referer string) string {
+		r := httptest.NewRequest("POST", path, strings.NewReader(url.Values{"return": {ret}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if referer != "" {
+			r.Header.Set("Referer", referer)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Header().Get("Location")
+	}
+	for _, path := range []string{"/recap/login", "/recap/logout"} {
+		t.Run(path, func(t *testing.T) {
+			assert.Equal(t, "/", post(path, "/", ""), "without a Referer")
+			assert.Equal(t, "/recap/summary", post(path, "/recap/summary", "http://example.com/"), "over the Referer")
+			for _, ret := range []string{"https://evil.example/", "//evil.example/", "/mydata", ""} {
+				assert.Equal(t, "/recap", post(path, ret, ""), "refuses %q", ret)
+			}
+		})
+	}
+}
+
+func TestLoginReturnPath(t *testing.T) {
+	assert.Equal(t, "/", loginReturnPath(httptest.NewRequest("GET", "/", nil)))
+	assert.Equal(t, "/recap/summary", loginReturnPath(httptest.NewRequest("GET", "/recap/summary", nil)))
+	assert.Equal(t, "/recap", loginReturnPath(httptest.NewRequest("GET", "/mydata", nil)))
+
+	failed := httptest.NewRequest("POST", "/recap/login", strings.NewReader("return=%2F"))
+	failed.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	assert.Equal(t, "/", loginReturnPath(failed), "a failed login's form keeps going back to the same page")
+}
+
 func TestWeb_LoginReturnsToHomePage(t *testing.T) {
 	_, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
 	r := httptest.NewRequest("POST", "/recap/login", nil)

@@ -43,6 +43,7 @@ func TestTelegramLogin(t *testing.T) {
 		assert.Regexp(t, `client_id:\s+123456\s*,`, string(form))
 		assert.Contains(t, string(form), `https://oauth.telegram.org/js/telegram-login.js`)
 		assert.Contains(t, string(form), `class="tg-auth-button"`)
+		assert.Contains(t, string(form), `<input type="hidden" name="return" value="/recap">`)
 	})
 	t.Run("a nonce from the form logs in", func(t *testing.T) {
 		form, err := l.LoginForm(httptest.NewRequest("GET", "/recap", nil))
@@ -84,6 +85,7 @@ func TestDevLogin_LoginForm(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(form), `list="dev-users"`)
 	assert.Contains(t, string(form), `<option value="10001737">343 events</option>`)
+	assert.Contains(t, string(form), `<input type="hidden" name="return" value="/recap">`)
 	assert.Less(t, strings.Index(string(form), `value="10001737"`), strings.Index(string(form), `value="5"`), "keeps the order it was given")
 	assert.NotContains(t, string(form), "View recap", "the login form isn't specific to the recap")
 

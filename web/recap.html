@@ -336,7 +336,7 @@
 {{ end }}
 
 <p><a href="/">Download or delete your data</a></p>
-<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
+<form class="logout" method="post" action="/recap/logout"><input type="hidden" name="return" value="/recap"><button type="submit">Log out</button></form>
 </body>
 </html>
 {{ end }}

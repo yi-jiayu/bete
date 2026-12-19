@@ -14,8 +14,9 @@ import (
 // LoginMethod proves who a user is. The web handlers don't know which one they have.
 type LoginMethod interface {
 	// LoginForm returns the HTML shown on the login page. It must submit a form
-	// POST to /recap/login. It can fail because some methods need data, such as
-	// DevLogin's list of users.
+	// POST to /recap/login, with a "return" field set to loginReturnPath(r) so the
+	// user comes back to the page they logged in from. It can fail because some
+	// methods need data, such as DevLogin's list of users.
 	LoginForm(r *http.Request) (template.HTML, error)
 	// Authenticate checks a POST /recap/login request and returns the Telegram
 	// user ID it proves, or an error.
@@ -24,6 +25,7 @@ type LoginMethod interface {
 
 var telegramLoginTemplate = template.Must(template.New("telegram_login").Parse(`<form id="telegram-login" method="post" action="/recap/login">
   <input type="hidden" name="id_token" id="telegram-id-token">
+  <input type="hidden" name="return" value="{{ .Return }}">
 </form>
 <button type="button" class="tg-auth-button" id="telegram-login-button">Sign In with Telegram</button>
 <p id="telegram-login-error" role="alert" hidden></p>
@@ -52,12 +54,13 @@ type TelegramLogin struct {
 	Clock    Clock
 }
 
-func (l TelegramLogin) LoginForm(*http.Request) (template.HTML, error) {
+func (l TelegramLogin) LoginForm(r *http.Request) (template.HTML, error) {
 	var buf bytes.Buffer
 	data := struct {
 		ClientID int64
 		Nonce    string
-	}{l.ClientID, l.Nonces.Issue()}
+		Return   string
+	}{l.ClientID, l.Nonces.Issue(), loginReturnPath(r)}
 	if err := telegramLoginTemplate.Execute(&buf, data); err != nil {
 		return "", errors.Wrap(err, "error rendering telegram login form")
 	}
@@ -107,12 +110,13 @@ func (l SQLUserLister) UsersByActivity(ctx context.Context) ([]UserEventCount, e
 }
 
 var devLoginTemplate = template.Must(template.New("dev_login").Parse(`<form method="post" action="/recap/login">
+  <input type="hidden" name="return" value="{{ .Return }}">
   <p>Development login: log in as any user.</p>
   <label for="dev-user-id">User ID</label>
   <input id="dev-user-id" name="user_id" list="dev-users" inputmode="numeric" pattern="[0-9]+" autocomplete="off"
     placeholder="Type to search" required>
   <datalist id="dev-users">
-    {{- range . }}
+    {{- range .Users }}
     <option value="{{ .UserID }}">{{ .Events }} events</option>
     {{- end }}
   </datalist>
@@ -131,7 +135,11 @@ func (l DevLogin) LoginForm(r *http.Request) (template.HTML, error) {
 		return "", err
 	}
 	var buf bytes.Buffer
-	if err := devLoginTemplate.Execute(&buf, users); err != nil {
+	data := struct {
+		Users  []UserEventCount
+		Return string
+	}{users, loginReturnPath(r)}
+	if err := devLoginTemplate.Execute(&buf, data); err != nil {
 		return "", errors.Wrap(err, "error rendering dev login form")
 	}
 	return template.HTML(buf.String()), nil

@@ -129,14 +129,37 @@ func (h Web) handleLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
 }
 
-// returnPath is the page to go back to after logging in or out: the page the form was on, if it's one of ours, or
-// else the recap. Login forms are shared, so this is how the home page's login lands back on the home page.
+// isReturnPath says whether path is a page that logging in or out may go back to. Only these, so a forged "return"
+// field can't send the user to another site.
+func isReturnPath(path string) bool {
+	switch path {
+	case "/", "/recap", "/recap/summary":
+		return true
+	}
+	return false
+}
+
+// returnPath is the page to go back to after logging in or out: the form's "return" field, else the page the
+// Referer says the form was on (for pages rendered before forms had the field), else the recap. Login forms are
+// shared, so this is how the home page's login lands back on the home page.
 func returnPath(r *http.Request) string {
-	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
-		switch ref.Path {
-		case "/", "/recap", "/recap/summary":
-			return ref.Path
-		}
+	if p := r.PostFormValue("return"); isReturnPath(p) {
+		return p
+	}
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host && isReturnPath(ref.Path) {
+		return ref.Path
+	}
+	return "/recap"
+}
+
+// loginReturnPath is the "return" value for a login form shown in response to r: the page being shown, or when a
+// failed login re-renders the form, the page the failed attempt was going back to.
+func loginReturnPath(r *http.Request) string {
+	if isReturnPath(r.URL.Path) {
+		return r.URL.Path
+	}
+	if r.Method == http.MethodPost {
+		return returnPath(r)
 	}
 	return "/recap"
 }
