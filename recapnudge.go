@@ -26,10 +26,10 @@ type ActiveDayCounter interface {
 func RecapNoticeMessage(userID int64, year int, recapURL, via string) ted.SendMessageRequest {
 	return ted.SendMessageRequest{
 		ChatID: userID,
-		Text:   fmt.Sprintf("🎉 Your %d on Bus Eta Bot is ready: how many buses you waited for, your most-waited stops and more.", year),
+		Text:   fmt.Sprintf("🎉 Thanks for using Bus Eta Bot! Your %d recap is ready.", year),
 		ReplyMarkup: ted.InlineKeyboardMarkup{
 			InlineKeyboard: [][]ted.InlineKeyboardButton{{{
-				Text: fmt.Sprintf("See your %d recap", year),
+				Text: "Take a look",
 				URL:  recapURL + "?src=" + url.QueryEscape(via),
 			}}},
 		},
