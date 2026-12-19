@@ -3,6 +3,15 @@
 	admin off
 }
 
-BETE_HOST
+BETE_HOST {
+	# Access logs hold client IPs, so keep them only briefly. Caddy redacts Cookie and Authorization headers by default.
+	log {
+		output file /var/log/caddy/bete-access.log {
+			roll_size 50MiB
+			roll_keep 5
+			roll_keep_for 14d
+		}
+	}
 
-reverse_proxy localhost:8080
+	reverse_proxy localhost:8080
+}

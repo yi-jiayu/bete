@@ -25,9 +25,21 @@ its public routes on that port:
 
 ```
 bete.jiayu.io {
+	log {
+		output file /var/log/caddy/bete-access.log {
+			roll_size 50MiB
+			roll_keep 5
+			roll_keep_for 14d
+		}
+	}
+
 	reverse_proxy localhost:8080
 }
 ```
+
+Access logs are JSON lines in `/var/log/caddy/bete-access.log` (`tail -f` it as root, or pipe through `jq`). They
+contain client IPs and request paths, so they are kept for 14 days at most. Caddy redacts `Cookie`, `Set-Cookie` and
+`Authorization` headers by default; don't turn on `log_credentials`.
 
 Metrics are on a separate listener, `localhost:9091` (`curl localhost:9091/metrics` on the host). Never proxy it.
 
