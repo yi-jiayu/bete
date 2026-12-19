@@ -9,7 +9,9 @@ BETE_HOST {
 	reverse_proxy localhost:8080
 }
 
-# Prometheus metrics for Caddy itself. Never expose this outside the host.
+# Prometheus metrics for Caddy itself. A site address doesn't limit which interfaces Caddy listens on, so bind keeps
+# this off the public interface; never expose it outside the host.
 http://localhost:2020 {
+	bind 127.0.0.1
 	metrics
 }

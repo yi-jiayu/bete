@@ -43,6 +43,7 @@ bus.jiayu.io, bete.jiayu.io {
 }
 
 http://localhost:2020 {
+	bind 127.0.0.1
 	metrics
 }
 ```
@@ -53,7 +54,8 @@ http://localhost:2020 {
 
 The bot's metrics are on a separate listener, `localhost:9091` (`curl localhost:9091/metrics` on the host). Caddy's
 own Prometheus metrics (request counts, latencies and sizes, and upstream health) are on `localhost:2020/metrics`,
-because the admin API that would normally serve them is off. Never proxy either of them.
+because the admin API that would normally serve them is off. A site address doesn't stop Caddy listening on every
+interface, so `bind 127.0.0.1` is what keeps port 2020 off the public one. Never proxy either of them.
 
 After editing it, run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then
 `systemctl reload caddy` as root.
