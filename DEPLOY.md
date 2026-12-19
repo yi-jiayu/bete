@@ -17,7 +17,9 @@ The service reads `/home/bete/bete/.env` (see [INSTALL.md](INSTALL.md)). Beyond 
 
 The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the number before the `:` in
 `TELEGRAM_BOT_TOKEN`. In the @BotFather mini app, choose the bot, then **Login Widget**, and list
-`https://bete.jiayu.io` under **Allowed URLs**. The site must not send
+`https://bus.jiayu.io` and `https://bete.jiayu.io` under **Trusted Origins**. **Redirect URLs** are for the
+redirect-based OIDC flow, which the bot doesn't use: its pages open Telegram's login popup and get the ID token back
+in the page. The site must not send
 `Cross-Origin-Opener-Policy: same-origin`, because the login popup needs cross-window messaging.
 
 The privacy policy is `messages/privacy.html`, embedded at build time. The site serves it at `/privacy`, and the bot
@@ -27,14 +29,15 @@ opens the page. Without a URL, Telegram sends `/privacy` only if it's in the bot
 its own standard bot privacy policy.
 
 Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) forwards everything to the bot, which serves only
-its public routes on that port:
+its public routes on that port. `bus.jiayu.io` is the public domain. `bete.jiayu.io` serves the same site until the
+Telegram webhook moves off it. Sessions are per domain, so logging in on one doesn't log you in on the other.
 
 ```
 {
 	metrics
 }
 
-bete.jiayu.io {
+bus.jiayu.io, bete.jiayu.io {
 	log
 	reverse_proxy localhost:8080
 }
@@ -115,9 +118,9 @@ Afterwards, `select version, dirty from schema_migrations` should show the newes
 
 ## Checking a release
 
-* `https://bete.jiayu.io/recap` returns 200 and shows the Telegram login button.
+* `https://bus.jiayu.io/recap` returns 200 and shows the Telegram login button.
 * Logging in shows your own recap.
 * `/privacy` returns 200 and shows the privacy policy.
 * Port 8080 isn't reachable from outside the host.
-* `https://bete.jiayu.io/metrics` returns 404, and `curl localhost:9091/metrics` on the host returns metrics.
+* `https://bus.jiayu.io/metrics` returns 404, and `curl localhost:9091/metrics` on the host returns metrics.
 * `curl -s localhost:2020/metrics | grep caddy_http_requests_total` on the host shows request counts.

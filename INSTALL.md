@@ -71,7 +71,7 @@ ENVIRONMENT=production
 HOST=localhost
 ```
 
-For the `/recap` page's Telegram login, open the @BotFather mini app, choose the bot, then **Login Widget**, and add `https://bete.jiayu.io` to **Allowed URLs**.
+For the `/recap` page's Telegram login, open the @BotFather mini app, choose the bot, then **Login Widget**, and add your site's origin, such as `https://bus.jiayu.io`, to **Trusted Origins**.
 
 7. Seed database
 
