@@ -3,6 +3,7 @@ package bete
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,6 +76,16 @@ func TestBete_handlePrivacyCommand(t *testing.T) {
 		},
 	}
 	b.HandleUpdate(context.Background(), update)
+}
+
+func TestPrivacyMessageUsesOnlyTelegramHTML(t *testing.T) {
+	// Telegram rejects the whole message if it has a tag outside its HTML subset, or a bare < or &.
+	for _, tag := range regexp.MustCompile(`</?([a-z-]+)[^>]*>`).FindAllStringSubmatch(stringPrivacyMessage, -1) {
+		assert.Contains(t, []string{"b", "strong", "i", "em", "u", "s", "a", "code", "pre", "blockquote"}, tag[1])
+	}
+	stripped := regexp.MustCompile(`<[^>]*>|&(lt|gt|amp|quot);`).ReplaceAllString(stringPrivacyMessage, "")
+	assert.NotContains(t, stripped, "<")
+	assert.NotContains(t, stripped, "&")
 }
 
 func TestPrivacyMessageLinksToMyData(t *testing.T) {
