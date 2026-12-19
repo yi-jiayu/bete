@@ -122,20 +122,28 @@ func main() {
 		Users:       bete.SQLUserLister{DB: db},
 	})
 	if err != nil {
-		log.Fatalf("error configuring recap login: %v", err)
+		log.Fatalf("error configuring login: %v", err)
 	}
-	recap := bete.RecapWeb{
+	web := bete.Web{
 		Sessions: bete.NewSessions(botToken, environment != "development", bete.RealClock{}),
 		Login:    login,
 		Recaps:   bete.SQLRecapRepository{DB: db},
+		Data:     bete.SQLUserDataRepository{DB: db, Clock: bete.RealClock{}},
 		Year:     2026,
 	}
-	recapMux := http.NewServeMux()
-	recap.Register(recapMux)
-	recapHandler := promhttp.InstrumentHandlerDuration(
-		httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": "/recap"}),
-		recapMux,
-	)
+	webMux := http.NewServeMux()
+	web.Register(webMux)
+	instrumentWeb := func(path string) http.Handler {
+		return promhttp.InstrumentHandlerDuration(
+			httpIncomingRequestDurationSeconds.MustCurryWith(prometheus.Labels{"path": path}),
+			webMux,
+		)
+	}
+	http.Handle("/{$}", instrumentWeb("/"))
+	mydataHandler := instrumentWeb("/mydata")
+	http.Handle("/mydata", mydataHandler)
+	http.Handle("/mydata/", mydataHandler)
+	recapHandler := instrumentWeb("/recap")
 	http.Handle("/recap", recapHandler)
 	http.Handle("/recap/", recapHandler)
 	http.Handle("/metrics", promhttp.Handler())

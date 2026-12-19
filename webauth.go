@@ -179,7 +179,9 @@ func VerifyTelegramIDToken(ctx context.Context, token string, keys KeySet, clien
 	return id, nil
 }
 
-const sessionCookieName = "bete_recap"
+// sessionCookieName was "bete_recap", scoped to /recap, before the session covered the whole site. Old cookies
+// of that name are never read and expire on their own.
+const sessionCookieName = "bete_session"
 
 // Sessions issues and reads signed session cookies holding a Telegram user ID.
 type Sessions struct {
@@ -253,7 +255,7 @@ func (s Sessions) cookie(value string, expires time.Time) *http.Cookie {
 	return &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    value,
-		Path:     "/recap",
+		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
 		Secure:   s.Secure,

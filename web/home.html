@@ -1,0 +1,63 @@
+{{ define "home-head" }}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Eta Bot</title>
+<style>
+  :root { color-scheme: light dark; --text-secondary: #666666; --danger: #c33; }
+  @media (prefers-color-scheme: dark) { :root { --text-secondary: #9c9c9c; --danger: #f07070; } }
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { margin-bottom: .25rem; }
+  h2 { margin-top: 2rem; font-size: 1.15rem; }
+  .muted { color: var(--text-secondary); }
+  .error { color: var(--danger); }
+  button { font: inherit; cursor: pointer; }
+  form.delete { border: 1px solid var(--danger); border-radius: .5rem; padding: .75rem 1rem; }
+  form.delete button { color: var(--danger); }
+  form.delete label { display: block; margin: .5rem 0; }
+  form.logout { margin-top: 3rem; }
+</style>
+</head>
+<body>
+{{ end }}
+
+{{ define "home" }}{{ template "home-head" }}
+<h1>Bus Eta Bot</h1>
+<p class="muted">Singapore bus arrival times on Telegram.</p>
+{{ with .Error }}<p class="error">{{ . }}</p>{{ end }}
+{{ if .UserID }}
+<p>You're logged in as Telegram user {{ .UserID }}.</p>
+
+<h2>Your recap</h2>
+<p><a href="/recap">See your {{ .RecapYear }} on Bus Eta Bot</a></p>
+
+<h2>Your data</h2>
+<p>Bus Eta Bot stores your saved favourites and a record of which bus stops you check and when.</p>
+<p><a href="/mydata" download>Download my data</a> <span class="muted">(JSON)</span></p>
+
+<form class="delete" method="post" action="/mydata/delete">
+  <p>Delete your favourites and activity history. This can't be undone, and you won't be able to see your recap.
+    If you keep using the bot afterwards, it will start recording again.</p>
+  <label><input type="checkbox" name="confirm" value="yes" required> I understand</label>
+  <button type="submit">Delete my data</button>
+</form>
+
+<form class="logout" method="post" action="/recap/logout"><button type="submit">Log out</button></form>
+{{ else }}
+<p>Log in to see your recap, or to download or delete your data.</p>
+{{ .Form }}
+{{ end }}
+</body>
+</html>
+{{ end }}
+
+{{ define "deleted" }}{{ template "home-head" }}
+<h1>Your data has been deleted</h1>
+<p>We deleted {{ .Favourites }} favourite{{ if ne .Favourites 1 }}s{{ end }}
+  and {{ thousands .Activity }} activity record{{ if ne .Activity 1 }}s{{ end }}, and logged you out.</p>
+<p class="muted">If you use the bot again, it will start recording your activity again.</p>
+<p><a href="/">Back to the home page</a></p>
+</body>
+</html>
+{{ end }}

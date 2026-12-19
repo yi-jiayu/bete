@@ -82,8 +82,10 @@ func TestDevLogin_LoginForm(t *testing.T) {
 	l := DevLogin{Users: fakeUserLister{users: []UserEventCount{{UserID: 10001737, Events: 343}, {UserID: 5, Events: 2}}}}
 	form, err := l.LoginForm(httptest.NewRequest("GET", "/recap", nil))
 	require.NoError(t, err)
-	assert.Contains(t, string(form), `<option value="10001737">10001737 (343 events)</option>`)
-	assert.Less(t, strings.Index(string(form), "10001737 (343"), strings.Index(string(form), "5 (2 events)"), "keeps the order it was given")
+	assert.Contains(t, string(form), `list="dev-users"`)
+	assert.Contains(t, string(form), `<option value="10001737">343 events</option>`)
+	assert.Less(t, strings.Index(string(form), `value="10001737"`), strings.Index(string(form), `value="5"`), "keeps the order it was given")
+	assert.NotContains(t, string(form), "View recap", "the login form isn't specific to the recap")
 
 	_, err = DevLogin{Users: fakeUserLister{err: errors.New("boom")}}.LoginForm(httptest.NewRequest("GET", "/recap", nil))
 	assert.Error(t, err)

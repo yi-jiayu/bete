@@ -11,7 +11,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-// LoginMethod proves who a user is. The recap handlers don't know which one they have.
+// LoginMethod proves who a user is. The web handlers don't know which one they have.
 type LoginMethod interface {
 	// LoginForm returns the HTML shown on the login page. It must submit a form
 	// POST to /recap/login. It can fail because some methods need data, such as
@@ -107,13 +107,16 @@ func (l SQLUserLister) UsersByActivity(ctx context.Context) ([]UserEventCount, e
 }
 
 var devLoginTemplate = template.Must(template.New("dev_login").Parse(`<form method="post" action="/recap/login">
-  <p>Development login: view the recap as any user.</p>
-  <select name="user_id">
+  <p>Development login: log in as any user.</p>
+  <label for="dev-user-id">User ID</label>
+  <input id="dev-user-id" name="user_id" list="dev-users" inputmode="numeric" pattern="[0-9]+" autocomplete="off"
+    placeholder="Type to search" required>
+  <datalist id="dev-users">
     {{- range . }}
-    <option value="{{ .UserID }}">{{ .UserID }} ({{ .Events }} events)</option>
+    <option value="{{ .UserID }}">{{ .Events }} events</option>
     {{- end }}
-  </select>
-  <button type="submit">View recap</button>
+  </datalist>
+  <button type="submit">Log in</button>
 </form>`))
 
 // DevLogin lets a developer pick any user from a list. It proves nothing, so it

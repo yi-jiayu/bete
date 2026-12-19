@@ -2,6 +2,8 @@ package bete
 
 import (
 	"embed"
+	"encoding/json"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -45,17 +47,21 @@ func (w Wait) Refreshes() int {
 	return w.Events - 1
 }
 
-// RecapWeb serves each user their own yearly recap. Who the user is comes only from
-// the session cookie, which is issued by whichever LoginMethod is configured.
-type RecapWeb struct {
+// Web serves the home page, each user's own yearly recap, and their data to download or delete. Who the user is
+// comes only from the session cookie, which is issued by whichever LoginMethod is configured.
+type Web struct {
 	Sessions Sessions
 	Login    LoginMethod
 	Recaps   RecapRepository
+	Data     UserDataRepository
 	// Year is the year the recap covers, in SGT.
 	Year int
 }
 
-func (h RecapWeb) Register(mux *http.ServeMux) {
+func (h Web) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /{$}", h.handleHome)
+	mux.HandleFunc("GET /mydata", h.handleExport)
+	mux.HandleFunc("POST /mydata/delete", h.handleDelete)
 	mux.HandleFunc("GET /recap", h.handlePage("recap"))
 	mux.HandleFunc("GET /recap/summary", h.handlePage("summary"))
 	mux.HandleFunc("POST /recap/login", h.handleLogin)
@@ -69,11 +75,11 @@ type loginPageData struct {
 
 // handlePage serves the signed-in user's recap with the named template: "recap" plays the story
 // cards, and "summary" shows every stat in one page.
-func (h RecapWeb) handlePage(name string) http.HandlerFunc {
+func (h Web) handlePage(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { h.handleRecap(w, r, name) }
 }
 
-func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
+func (h Web) handleRecap(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Cache-Control", "no-store")
 	userID, ok := h.Sessions.UserID(r)
 	if !ok {
@@ -97,7 +103,7 @@ func (h RecapWeb) handleRecap(w http.ResponseWriter, r *http.Request, name strin
 	h.render(w, http.StatusOK, name, recap)
 }
 
-func (h RecapWeb) handleLogin(w http.ResponseWriter, r *http.Request) {
+func (h Web) handleLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !sameOrigin(r) {
 		http.Error(w, "Cross-origin request refused.", http.StatusForbidden)
@@ -105,24 +111,117 @@ func (h RecapWeb) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, err := h.Login.Authenticate(r)
 	if err != nil {
-		log.Printf("recap login failed: %v", err)
+		log.Printf("login failed: %v", err)
 		h.renderLogin(w, r, http.StatusUnauthorized, "Login failed. Please try again.")
 		return
 	}
 	h.Sessions.Issue(w, userID)
-	http.Redirect(w, r, "/recap", http.StatusSeeOther)
+	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
 }
 
-func (h RecapWeb) handleLogout(w http.ResponseWriter, r *http.Request) {
+func (h Web) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
 		http.Error(w, "Cross-origin request refused.", http.StatusForbidden)
 		return
 	}
 	h.Sessions.Clear(w)
-	http.Redirect(w, r, "/recap", http.StatusSeeOther)
+	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
 }
 
-func (h RecapWeb) renderLogin(w http.ResponseWriter, r *http.Request, status int, msg string) {
+// returnPath is the page to go back to after logging in or out: the page the form was on, if it's one of ours, or
+// else the recap. Login forms are shared, so this is how the home page's login lands back on the home page.
+func returnPath(r *http.Request) string {
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
+		switch ref.Path {
+		case "/", "/recap", "/recap/summary":
+			return ref.Path
+		}
+	}
+	return "/recap"
+}
+
+type homePageData struct {
+	UserID    int64
+	RecapYear int
+	Form      template.HTML
+	Error     string
+}
+
+func (h Web) handleHome(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	data := homePageData{RecapYear: h.Year}
+	if userID, ok := h.Sessions.UserID(r); ok {
+		data.UserID = userID
+	} else {
+		form, err := h.Login.LoginForm(r)
+		if err != nil {
+			log.Printf("error building login form: %+v", err)
+			http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+			return
+		}
+		data.Form = form
+	}
+	h.render(w, http.StatusOK, "home", data)
+}
+
+// handleExport sends the signed-in user everything stored about them as a JSON file.
+func (h Web) handleExport(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	userID, ok := h.Sessions.UserID(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	export, err := h.Data.Export(r.Context(), userID)
+	if err != nil {
+		log.Printf("error exporting user data: %+v", err)
+		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+		return
+	}
+	body, err := json.MarshalIndent(export, "", "  ")
+	if err != nil {
+		log.Printf("error encoding user data: %+v", err)
+		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("user %d exported their data", userID)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="bus-eta-bot-data-%d.json"`, userID))
+	w.Write(body)
+}
+
+// handleDelete deletes everything stored about the signed-in user and logs them out.
+func (h Web) handleDelete(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !sameOrigin(r) {
+		http.Error(w, "Cross-origin request refused.", http.StatusForbidden)
+		return
+	}
+	userID, ok := h.Sessions.UserID(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	if r.PostFormValue("confirm") != "yes" {
+		h.render(w, http.StatusBadRequest, "home", homePageData{
+			UserID:    userID,
+			RecapYear: h.Year,
+			Error:     "Tick the box to confirm you want to delete your data.",
+		})
+		return
+	}
+	deleted, err := h.Data.Delete(r.Context(), userID)
+	if err != nil {
+		log.Printf("error deleting user data: %+v", err)
+		http.Error(w, "Something went wrong. Your data was not deleted.", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("user %d deleted their data: %d favourites, %d activity records", userID, deleted.Favourites, deleted.Activity)
+	h.Sessions.Clear(w)
+	h.render(w, http.StatusOK, "deleted", deleted)
+}
+
+func (h Web) renderLogin(w http.ResponseWriter, r *http.Request, status int, msg string) {
 	form, err := h.Login.LoginForm(r)
 	if err != nil {
 		log.Printf("error building login form: %+v", err)
@@ -132,7 +231,7 @@ func (h RecapWeb) renderLogin(w http.ResponseWriter, r *http.Request, status int
 	h.render(w, status, "login", loginPageData{Form: form, Error: msg})
 }
 
-func (h RecapWeb) render(w http.ResponseWriter, status int, name string, data interface{}) {
+func (h Web) render(w http.ResponseWriter, status int, name string, data interface{}) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := webTemplates.ExecuteTemplate(w, name, data); err != nil {

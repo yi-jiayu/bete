@@ -19,11 +19,14 @@ The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the
 `https://bete.jiayu.io` under **Allowed URLs**. The site must not send
 `Cross-Origin-Opener-Policy: same-origin`, because the login popup needs cross-window messaging.
 
-Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) must route both the webhook and the recap:
+Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) must route the webhook, the home page, the data
+export and deletion, and the recap. Don't proxy everything: `/metrics` is served on the same port and must stay private.
 
 ```
 bete.jiayu.io {
 	reverse_proxy /telegram/updates localhost:8080
+	reverse_proxy / localhost:8080
+	reverse_proxy /mydata* localhost:8080
 	reverse_proxy /recap* localhost:8080
 }
 ```

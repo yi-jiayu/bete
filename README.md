@@ -47,8 +47,8 @@ gets issued depends on `RECAP_LOGIN`:
   must be listed under **Login Widget > Allowed URLs** in
   [@BotFather](https://t.me/BotFather)'s mini app. This doesn't work on
   `localhost`, and the site must not send `Cross-Origin-Opener-Policy: same-origin`.
-* `dev`: a dropdown of every user with their number of events, to preview
-  anyone's recap. It is refused unless `ENVIRONMENT=development` is set
+* `dev`: a search box of every user ID with their number of events, to log in
+  as anyone. It is refused unless `ENVIRONMENT=development` is set
   explicitly.
 
 To preview locally:
