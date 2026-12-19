@@ -20,10 +20,11 @@ The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the
 `https://bete.jiayu.io` under **Allowed URLs**. The site must not send
 `Cross-Origin-Opener-Policy: same-origin`, because the login popup needs cross-window messaging.
 
-The privacy policy is the bot's `/privacy` reply (`messages/privacy.html`, embedded at build time, and also served at `/privacy`), which links to the home page
-for downloading or deleting data. For the **Privacy Policy** button on the bot's profile to open it, `privacy` must be
-in the bot's command list (BotFather `/setcommands`, which replaces the whole list, so include the existing commands)
-and the bot must have no privacy policy URL set. Otherwise Telegram shows its standard bot privacy policy.
+The privacy policy is `messages/privacy.html`, embedded at build time. The site serves it at `/privacy`, and the bot
+sends it in reply to `/privacy`. It links to the home page for downloading or deleting data. In @BotFather, set the
+bot's privacy policy URL to `https://bus.jiayu.io/privacy`, so the **Privacy Policy** button on the bot's profile
+opens the page. Without a URL, Telegram sends `/privacy` only if it's in the bot's command list, and otherwise shows
+its own standard bot privacy policy.
 
 Caddy (`/etc/caddy/Caddyfile`, compare with the repo's `Caddyfile`) forwards everything to the bot, which serves only
 its public routes on that port:

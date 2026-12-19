@@ -112,8 +112,8 @@ func (b Bete) handleAboutCommand(ctx context.Context, m *ted.Message) {
 	b.send(ctx, req)
 }
 
-// handlePrivacyCommand sends the privacy policy. Telegram opens it from the bot's profile when /privacy is in the bot's
-// command list and no privacy policy URL is set in @BotFather.
+// handlePrivacyCommand sends the privacy policy, the same one the site serves at /privacy. The bot's profile button
+// opens that page instead, through the privacy policy URL set in @BotFather.
 func (b Bete) handlePrivacyCommand(ctx context.Context, m *ted.Message) {
 	req := ted.SendMessageRequest{
 		ChatID:    m.Chat.ID,
