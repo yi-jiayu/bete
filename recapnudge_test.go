@@ -203,3 +203,38 @@ func TestParseUserIDs(t *testing.T) {
 	_, err = ParseUserIDs("123;456")
 	assert.Error(t, err)
 }
+
+func TestBete_inRecapRollout(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		pilot   map[int64]bool
+		percent int
+		in, out []int64
+	}{
+		{"everyone by default", nil, 0, []int64{1, 99, 100}, nil},
+		{"only pilot users", map[int64]bool{7: true}, 0, []int64{7}, []int64{1, 104}},
+		{"a percentage by user ID", nil, 5, []int64{100, 104, 1203}, []int64{5, 99, 1250}},
+		{"pilot users and a percentage", map[int64]bool{7: true}, 5, []int64{7, 104}, []int64{5}},
+		{"all of them", nil, 100, []int64{1, 99}, nil},
+	} {
+		b := Bete{RecapPilot: tc.pilot, RecapPercent: tc.percent}
+		for _, id := range tc.in {
+			assert.True(t, b.inRecapRollout(id), "%s: %d", tc.name, id)
+		}
+		for _, id := range tc.out {
+			assert.False(t, b.inRecapRollout(id), "%s: %d", tc.name, id)
+		}
+	}
+}
+
+func TestParsePercent(t *testing.T) {
+	for s, want := range map[string]int{"": 0, "5": 5, " 100 ": 100, "0": 0} {
+		got, err := ParsePercent(s)
+		assert.NoError(t, err, s)
+		assert.Equal(t, want, got, s)
+	}
+	for _, s := range []string{"5%", "-1", "101", "five"} {
+		_, err := ParsePercent(s)
+		assert.Error(t, err, s)
+	}
+}

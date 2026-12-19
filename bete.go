@@ -45,8 +45,11 @@ type Bete struct {
 	Notices  NoticeRepository
 	Recaps   ActiveDayCounter
 	RecapURL string
-	// RecapPilot, if not empty, limits the nudge to these users, to try it on a few people first.
-	RecapPilot map[int64]bool
+	// RecapPilot and RecapPercent roll the nudge out gradually. If either is
+	// set, only the users in RecapPilot, plus those whose user ID mod 100 is
+	// below RecapPercent, are nudged. If neither is, everyone is.
+	RecapPilot   map[int64]bool
+	RecapPercent int
 }
 
 func (b Bete) HandleUpdate(ctx context.Context, u ted.Update) {

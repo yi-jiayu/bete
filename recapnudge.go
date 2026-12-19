@@ -52,6 +52,27 @@ func ParseUserIDs(s string) (map[int64]bool, error) {
 	return ids, nil
 }
 
+// inRecapRollout is whether the nudge has been rolled out to the user. A user ID
+// always gives the same answer, so raising RecapPercent only adds users.
+func (b Bete) inRecapRollout(userID int64) bool {
+	if len(b.RecapPilot) == 0 && b.RecapPercent == 0 {
+		return true
+	}
+	return b.RecapPilot[userID] || userID%100 < int64(b.RecapPercent)
+}
+
+// ParsePercent parses a whole percentage from 0 to 100. Empty means 0.
+func ParsePercent(s string) (int, error) {
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 || n > 100 {
+		return 0, fmt.Errorf("invalid percentage %q", s)
+	}
+	return n, nil
+}
+
 // maybeNudgeRecap sends the user a one-time message about their recap, if
 // they're due one: it's the right time of year, they used the bot enough, and
 // they haven't been told already. It is meant to be called once the reply to
@@ -60,7 +81,7 @@ func (b Bete) maybeNudgeRecap(ctx context.Context, userID int64) {
 	if b.Notices == nil || b.Recaps == nil || b.RecapURL == "" {
 		return
 	}
-	if len(b.RecapPilot) > 0 && !b.RecapPilot[userID] {
+	if !b.inRecapRollout(userID) {
 		return
 	}
 	now := b.Clock.Now()

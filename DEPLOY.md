@@ -14,7 +14,8 @@ The service reads `/home/bete/bete/.env` (see [INSTALL.md](INSTALL.md)). Beyond 
 | `HOST` | `localhost` | `production` otherwise binds all interfaces. Caddy is the only public entry point. |
 | `RECAP_LOGIN` | unset | Defaults to `telegram`. `dev` is refused unless `ENVIRONMENT=development`. |
 | `METRICS_ADDR` | unset | Defaults to `localhost:9091`. Must not be reachable from outside the host. |
-| `RECAP_PILOT_USER_IDS` | unset | Comma-separated Telegram user IDs. If set, only these users get the recap nudge. |
+| `RECAP_PILOT_USER_IDS` | unset | Comma-separated Telegram user IDs to nudge about their recap. See below. |
+| `RECAP_NUDGE_PERCENT` | unset | 0 to 100: the percentage of users to nudge about their recap. See below. |
 | `RECAP_URL` | `https://bus.jiayu.io/recap` | The link in the messages that tell users about their recap. Without it nobody is told. |
 
 The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the number before the `:` in
@@ -132,9 +133,10 @@ the current year, until then the year before. Users are told about it in two way
 once per year (`user_notices`, key `recap-<year>`):
 
 * **Nudge.** From 20 December to the end of January, the bot sends a one-time message after a user next
-  checks a bus stop, if they used the bot on at least 5 days of the recap year. It needs `RECAP_URL`. To try it on a few people
-  first, set `RECAP_PILOT_USER_IDS` to their user IDs. The other conditions still apply to them. Unset it to nudge
-  everyone.
+  checks a bus stop, if they used the bot on at least 5 days of the recap year. It needs `RECAP_URL`. To roll it out gradually,
+  set `RECAP_PILOT_USER_IDS` to a few user IDs, `RECAP_NUDGE_PERCENT` to a percentage, or both: then only the
+  pilot users, plus users whose ID mod 100 is below the percentage, are nudged. The same users stay in as the
+  percentage goes up. The other conditions still apply to all of them. Unset both to nudge everyone.
 * **Blast.** `recapblast` messages everyone with at least 20 active days who used the bot since 1 October of the
   recap year. Run it once, after the release that includes the nudge:
 

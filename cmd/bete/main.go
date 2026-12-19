@@ -112,13 +112,17 @@ func main() {
 	if b.RecapURL == "" {
 		log.Println("warning: RECAP_URL environment variable not set, so users won't be told about their recap")
 	}
-	// A malformed list stops the server rather than nudging everyone.
+	// A malformed list or percentage stops the server rather than nudging everyone.
 	b.RecapPilot, err = bete.ParseUserIDs(os.Getenv("RECAP_PILOT_USER_IDS"))
 	if err != nil {
 		log.Fatalf("error parsing RECAP_PILOT_USER_IDS: %v", err)
 	}
-	if len(b.RecapPilot) > 0 {
-		log.Printf("recap nudge limited to %d pilot users", len(b.RecapPilot))
+	b.RecapPercent, err = bete.ParsePercent(os.Getenv("RECAP_NUDGE_PERCENT"))
+	if err != nil {
+		log.Fatalf("error parsing RECAP_NUDGE_PERCENT: %v", err)
+	}
+	if len(b.RecapPilot) > 0 || b.RecapPercent > 0 {
+		log.Printf("recap nudge limited to %d pilot users and %d%% of everyone", len(b.RecapPilot), b.RecapPercent)
 	}
 	// public is everything Caddy forwards to, which is every path. Only routes registered here are public: nothing
 	// is served from http.DefaultServeMux, where imported packages (net/http/pprof, for one) can register handlers.
