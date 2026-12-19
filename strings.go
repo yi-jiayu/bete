@@ -39,10 +39,40 @@ To get started immediately, send me a 5-digit bus stop code like "02151".
 
 If you've got a little more time, use the button below to take a guided tour of Bus Eta Bot's features. 
 
-I hope that you will find Bus Eta Bot useful! For questions or feedback, feel free to reach out to @jiayu.`
+I hope that you will find Bus Eta Bot useful! For questions or feedback, feel free to reach out to @jiayu.
+
+To see what Bus Eta Bot stores about you, or to download or delete it, send /privacy.`
 	stringAboutMessage = `Bus Eta Bot is an open-source project on GitHub: https://github.com/yi-jiayu/bete
 
-The currently deployed version of Bus Eta Bot is: <a href="https://github.com/yi-jiayu/bete/tree/%s">%s</a>`
+The currently deployed version of Bus Eta Bot is: <a href="https://github.com/yi-jiayu/bete/tree/%s">%s</a>
+
+Privacy policy: /privacy`
+	// myDataURL is the web page where users log in with Telegram to download or delete their data.
+	myDataURL               = "https://bus.jiayu.io/"
+	stringPrivacyDataButton = "Download or delete my data"
+	// stringPrivacyMessage must stay true to what the bot stores: favourites, user_activity and logUpdate.
+	stringPrivacyMessage = `<b>Privacy policy</b>
+
+Bus Eta Bot is run by @jiayu in Singapore.
+
+<b>What is stored</b>
+• Your Telegram user ID.
+• Your favourites.
+• What you use the bot for, and when: the bus stops you check, refresh or resend, what you type in inline mode, and the stops you pick after sharing a location. Your location itself is not stored.
+
+Your name and the text of your messages are not stored.
+
+<b>Why</b>
+To show bus arrivals and your favourites, to understand how the bot is used, and to make your yearly recap.
+
+<b>Where and for how long</b>
+On a server in Singapore, until you delete it. It is not shared with anyone. Server logs also record your user ID, username and the kind of request, and are deleted automatically after a short time.
+
+<b>Your data</b>
+Log in with Telegram at https://bus.jiayu.io/ to download everything stored about you, or to delete it.
+
+<b>Contact</b>
+For questions or requests, email yijiayu@gmail.com or message @jiayu. You will get a reply within 30 days.`
 	stringLocationNearby    = "Here are some bus stops near your location:"
 	stringNoLocationsNearby = "Oops, I couldn't find any bus stops within 1 km of your location."
 )

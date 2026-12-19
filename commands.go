@@ -15,6 +15,7 @@ const (
 	commandVersion    = "version"
 	commandETA        = "eta"
 	commandTour       = "tour"
+	commandPrivacy    = "privacy"
 )
 
 func (b Bete) HandleCommand(ctx context.Context, m *ted.Message, cmd, args string) {
@@ -31,6 +32,8 @@ func (b Bete) HandleCommand(ctx context.Context, m *ted.Message, cmd, args strin
 		b.handleETACommand(ctx, m, args)
 	case commandTour:
 		b.handleTourCommand(ctx, m)
+	case commandPrivacy:
+		b.handlePrivacyCommand(ctx, m)
 	default:
 		if !isBusStopCodeCommand(cmd) {
 			captureMessage(ctx, "invalid command")
@@ -105,6 +108,22 @@ func (b Bete) handleAboutCommand(ctx context.Context, m *ted.Message) {
 		ChatID:    m.Chat.ID,
 		Text:      fmt.Sprintf(stringAboutMessage, b.Version, b.Version),
 		ParseMode: "HTML",
+	}
+	b.send(ctx, req)
+}
+
+// handlePrivacyCommand sends the privacy policy. Telegram opens it from the bot's profile when /privacy is in the bot's
+// command list and no privacy policy URL is set in @BotFather.
+func (b Bete) handlePrivacyCommand(ctx context.Context, m *ted.Message) {
+	req := ted.SendMessageRequest{
+		ChatID:    m.Chat.ID,
+		Text:      stringPrivacyMessage,
+		ParseMode: "HTML",
+		ReplyMarkup: ted.InlineKeyboardMarkup{
+			InlineKeyboard: [][]ted.InlineKeyboardButton{
+				{{Text: stringPrivacyDataButton, URL: myDataURL}},
+			},
+		},
 	}
 	b.send(ctx, req)
 }

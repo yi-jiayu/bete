@@ -68,7 +68,7 @@ func messageAction(m *ted.Message) string {
 	}
 	if cmd, _ := m.CommandAndArgs(); cmd != "" {
 		switch cmd {
-		case commandStart, commandFavourites, commandAbout, commandVersion, commandETA, commandTour:
+		case commandStart, commandFavourites, commandAbout, commandVersion, commandETA, commandTour, commandPrivacy:
 			return "command:" + cmd
 		}
 		if isBusStopCodeCommand(cmd) {

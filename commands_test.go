@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/yi-jiayu/ted"
 )
 
@@ -45,6 +46,41 @@ func TestBete_handleAboutCommand(t *testing.T) {
 			b.HandleUpdate(context.Background(), update)
 		})
 	}
+}
+
+func TestBete_handlePrivacyCommand(t *testing.T) {
+	b, finish := newMockBete(t)
+	defer finish()
+
+	chatID := randomInt64ID()
+	req := ted.SendMessageRequest{
+		ChatID:    chatID,
+		Text:      stringPrivacyMessage,
+		ParseMode: "HTML",
+		ReplyMarkup: ted.InlineKeyboardMarkup{
+			InlineKeyboard: [][]ted.InlineKeyboardButton{
+				{{Text: stringPrivacyDataButton, URL: myDataURL}},
+			},
+		},
+	}
+	b.Telegram.(*MockTelegram).EXPECT().Do(req).Return(ted.Response{}, nil)
+
+	update := ted.Update{
+		Message: &ted.Message{
+			ID:       randomID(),
+			From:     &ted.User{ID: randomInt64ID()},
+			Chat:     ted.Chat{ID: chatID, Type: "private"},
+			Text:     "/privacy",
+			Entities: []ted.MessageEntity{{Type: "bot_command", Offset: 0, Length: len("/privacy")}},
+		},
+	}
+	b.HandleUpdate(context.Background(), update)
+}
+
+func TestPrivacyMessageLinksToMyData(t *testing.T) {
+	assert.Contains(t, stringPrivacyMessage, myDataURL)
+	assert.Contains(t, stringWelcomeMessage, "/privacy")
+	assert.Contains(t, stringAboutMessage, "/privacy")
 }
 
 func TestBete_handleStartCommand(t *testing.T) {

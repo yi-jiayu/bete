@@ -19,6 +19,7 @@ func TestUpdateAction(t *testing.T) {
 		want   string
 	}{
 		{"known command", ted.Update{Message: command("/favourites", 11)}, "command:favourites"},
+		{"privacy command", ted.Update{Message: command("/privacy", 8)}, "command:privacy"},
 		{"bus stop code command", ted.Update{Message: command("/96049", 6)}, "command:code"},
 		{"invalid command", ted.Update{Message: command("/hello", 6)}, "command:invalid"},
 		{"text", ted.Update{Message: &ted.Message{Text: "96049 5 24"}}, "text"},
