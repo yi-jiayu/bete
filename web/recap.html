@@ -39,12 +39,25 @@
   }
   body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: var(--surface); color: var(--text); }
   h1 { margin-bottom: 0; }
+  /* The heading only takes focus when the stories close, so there is nothing to show a focus ring for. */
+  #top:focus { outline: none; }
   h2 { margin-top: 2rem; }
   h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
   .muted { color: var(--text-secondary); }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
-  .stat b { display: block; font-size: 2rem; line-height: 1.1; }
-  .stat small { display: block; color: var(--text-secondary); }
+  .stat { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  .stat > span:first-child { align-self: end; }
+  .stat b { font-size: 2rem; line-height: 1.1; }
+  .stat small { color: var(--text-secondary); }
+  .spark { margin-top: .5rem; }
+  .spark-bars { position: relative; height: 2.5rem; margin-top: 1rem; display: flex; align-items: flex-end; gap: 1px; border-bottom: 1px solid var(--baseline); }
+  .spark-bars i { flex: 1; min-height: 1px; background: var(--series-other); border-radius: 2px 2px 0 0; }
+  .spark-bars i.empty { background: none; }
+  .spark-bars i.you { background: var(--series-1); }
+  .spark-bars i:hover { opacity: .7; }
+  .spark-you { position: absolute; bottom: 0; height: 100%; width: 2px; margin-left: -1px; background: var(--series-1); pointer-events: none; }
+  .spark-you span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: .7rem; line-height: 1.3; color: var(--text-secondary); }
+  .spark-axis { display: flex; justify-content: space-between; font-size: .7rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
   .error { color: #c33; }
   form.logout { margin-top: 3rem; }
 
@@ -56,6 +69,7 @@
     background: none; border: 1px solid var(--grid); border-radius: 6px; padding: .35rem .6rem; cursor: pointer; }
   button.stop[aria-pressed="false"] { opacity: .45; }
   button.stop:hover { border-color: var(--baseline); }
+  .stop-count { margin-left: auto; flex: none; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
   .swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 
   .plot { position: relative; height: 128px; display: flex; border-bottom: 1px solid var(--baseline); margin-top: 1.25rem; }
@@ -94,6 +108,7 @@
   .card:nth-of-type(6n+4) { background: #6b2fa3; } .card:nth-of-type(6n+5) { background: #a3205f; } .card:nth-of-type(6n) { background: #8a5a00; }
   .card.dark { background: #191919; --h0: #303030; --h1: #0f4a96; --h2: #2370cd; --h3: #6aabf1; --h4: #b6d5f8; --text-secondary: #9c9c9c; }
   .card .big { font-size: min(26vw, 7rem); font-weight: 800; line-height: 1; }
+  .card .emoji { font-size: 4rem; line-height: 1; }
   .card .title { font-size: 2.25rem; font-weight: 800; line-height: 1.15; }
   .card .name { font-size: 1.9rem; font-weight: 800; line-height: 1.2; }
   .card .rank { background: rgba(255,255,255,.2); border-radius: 999px; padding: .3rem .9rem; font-size: 1rem; }
@@ -161,8 +176,8 @@
     <div class="progress"></div>
     <button type="button" class="skip" id="story-skip">Skip</button>
     <section class="card" aria-roledescription="slide">
+      <p class="emoji" aria-hidden="true">🚌</p>
       <p class="title">Your {{ .Year }} on Bus Eta Bot</p>
-      <p class="small">Tap to see how you waited for buses.</p>
     </section>
     <section class="card" aria-roledescription="slide">
       <p>You waited for a bus</p>
@@ -180,11 +195,11 @@
     </section>
     {{ with index .TopStops 0 }}
     <section class="card" aria-roledescription="slide">
-      <p>Your most-waited stop</p>
+      <p>Your most frequented stop</p>
       <p class="name">{{ if .Description }}{{ .Description }}{{ else }}{{ .StopID }}{{ end }}</p>
       <p class="small">{{ with .RoadName }}{{ . }}, {{ end }}{{ .StopID }}</p>
       <p class="big" data-digits="{{ .Waits }}">{{ .Waits }}</p>
-      <p>wait{{ if ne .Waits 1 }}s{{ end }}</p>
+      <p>time{{ if ne .Waits 1 }}s{{ end }}</p>
     </section>
     {{ end }}
     <section class="card dark" aria-roledescription="slide">
@@ -202,9 +217,9 @@
       </ol>
     </section>
     <section class="card" aria-roledescription="slide">
-      <p>You checked</p>
+      <p>You checked arrival times for</p>
       <p class="big" data-digits="{{ .DistinctStops }}">{{ .DistinctStops }}</p>
-      <p>different stop{{ if ne .DistinctStops 1 }}s{{ end }}</p>
+      <p>different bus stop{{ if ne .DistinctStops 1 }}s{{ end }}</p>
       {{ with .Ranks.DistinctStops }}<p class="rank">{{ . }}</p>{{ end }}
     </section>
     {{ if ge .PeakHour 0 }}
@@ -216,15 +231,16 @@
       {{ range $h, $n := .ByHour }}<i{{ if eq $h $.PeakHour }} class="peak"{{ end }} style="height: {{ percent $n $peak }}%"></i>{{ end }}
       </div>
       <div class="hour-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
-      <p class="small">Your busiest day was {{ .BusiestDay.Format "Mon 2 Jan" }}, with {{ .BusiestDayWaits }} wait{{ if ne .BusiestDayWaits 1 }}s{{ end }}.</p>
+      <p class="small">Your busiest day was {{ .BusiestDay.Format "Mon 2 Jan" }}, when you waited for a bus {{ .BusiestDayWaits }} time{{ if ne .BusiestDayWaits 1 }}s{{ end }}.</p>
     </section>
     {{ end }}
     <section class="card" aria-roledescription="slide">
       <p>On average you refreshed</p>
       <p class="big" data-digits="{{ printf "%.1f" .AvgRefreshesPerWait }}">{{ printf "%.1f" .AvgRefreshesPerWait }}</p>
-      <p>times per wait</p>
-      <p class="small">{{ .SingleCheckWaits }} wait{{ if ne .SingleCheckWaits 1 }}s{{ end }} needed just one check.</p>
-      {{ with .LongestWait }}{{ if gt .Events 1 }}<p class="small">But your longest took {{ .Events }} checks, at {{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }} on {{ .Start.Format "Mon 2 Jan" }}, over {{ .Duration }}.</p>{{ end }}{{ end }}
+      <p>times</p>
+      {{ with .Ranks.Refreshes }}<p class="rank">{{ . }}</p>{{ end }}
+      <p class="small">You didn't need to refresh at all {{ .SingleCheckWaits }} time{{ if ne .SingleCheckWaits 1 }}s{{ end }}.</p>
+      {{ with .LongestWait }}{{ if gt .Events 1 }}<p class="small">But on {{ .Start.Format "Mon 2 Jan" }}, at {{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}, you refreshed {{ .Refreshes }} time{{ if ne .Refreshes 1 }}s{{ end }}!</p>{{ end }}{{ end }}
     </section>
     <section class="card" aria-roledescription="slide">
       <p class="title">That's your {{ .Year }}</p>
@@ -234,37 +250,36 @@
 </div>
 <button type="button" id="replay" hidden>Replay your recap</button>
 <div class="stats">
-  <div class="stat"><b>{{ .Waits }}</b>waits for a bus<small>{{ .Ranks.Waits }}</small></div>
-  <div class="stat"><b>{{ .ActiveDays }}</b>days you used Bus Eta Bot<small>{{ .Ranks.ActiveDays }}</small></div>
-  <div class="stat"><b>{{ .DistinctStops }}</b>different stops<small>{{ .Ranks.DistinctStops }}</small></div>
-  <div class="stat"><b>{{ .SingleCheckWaits }}</b>waits with a single check</div>
+  <div class="stat"><span>Waited for a bus</span><b>{{ .Waits }}</b><span>time{{ if ne .Waits 1 }}s{{ end }}</span><small>{{ .Ranks.Waits }}</small>{{ template "spark" .Histograms.Waits }}</div>
+  <div class="stat"><span>Used Bus Eta Bot on</span><b>{{ .ActiveDays }}</b><span>day{{ if ne .ActiveDays 1 }}s{{ end }}</span><small>{{ .Ranks.ActiveDays }}</small>{{ template "spark" .Histograms.ActiveDays }}</div>
+  <div class="stat"><span>Checked arrival times for</span><b>{{ .DistinctStops }}</b><span>different bus stop{{ if ne .DistinctStops 1 }}s{{ end }}</span><small>{{ .Ranks.DistinctStops }}</small>{{ template "spark" .Histograms.DistinctStops }}</div>
+  <div class="stat"><span>Refreshed on average</span><b>{{ printf "%.1f" .AvgRefreshesPerWait }}</b><span>times per wait</span><small>{{ .Ranks.Refreshes }}</small>
+    {{ template "spark" .Histograms.Refreshes }}</div>
 </div>
-<p>
-  Between {{ .FirstSeen.Format "2 Jan" }} and {{ .LastSeen.Format "2 Jan" }} you checked arrivals {{ .Checks }} times.
-  You refresh {{ printf "%.1f" .AvgRefreshesPerWait }} times per wait on average.
-</p>
 
 <h2>Your top stops</h2>
-<p class="muted">Click a stop to see only that stop in the charts below. Click it again to see all stops.</p>
+<p class="muted">Select a stop to view data for that stop.</p>
 <ul class="stops">
 {{ range $i, $s := .TopStops }}
   <li><button type="button" class="stop" data-slice="{{ $i }}" aria-pressed="true">
     <span class="swatch s{{ $i }}"></span>
     <span><b>{{ if $s.Description }}{{ $s.Description }}{{ else }}{{ $s.StopID }}{{ end }}</b>
-      <span class="muted">{{ with $s.RoadName }}{{ . }}, {{ end }}{{ $s.StopID }} &mdash; {{ $s.Waits }} waits</span></span>
+      <span class="muted">{{ with $s.RoadName }}{{ . }}, {{ end }}{{ $s.StopID }}</span></span>
+    <span class="stop-count">{{ $s.Waits }} time{{ if ne $s.Waits 1 }}s{{ end }}</span>
   </button></li>
 {{ end }}
 {{ if .OtherStops.Waits }}
   <li><button type="button" class="stop" data-slice="{{ len .TopStops }}" aria-pressed="true">
     <span class="swatch other"></span>
-    <span><b>{{ .OtherStops.Description }}</b> <span class="muted">&mdash; {{ .OtherStops.Waits }} waits</span></span>
+    <span><b>{{ .OtherStops.Description }}</b></span>
+    <span class="stop-count">{{ .OtherStops.Waits }} time{{ if ne .OtherStops.Waits 1 }}s{{ end }}</span>
   </button></li>
 {{ end }}
 </ul>
 
 <h2>When you ride</h2>
 {{ if ge .PeakHour 0 }}<p>Your peak hour is <b>{{ printf "%02d" .PeakHour }}:00</b>.
-  Your busiest day was <b>{{ .BusiestDay.Format "Mon 2 Jan" }}</b> with {{ .BusiestDayWaits }} waits.</p>{{ end }}
+  Your busiest day was <b>{{ .BusiestDay.Format "Mon 2 Jan" }}</b>, when you waited for a bus {{ .BusiestDayWaits }} time{{ if ne .BusiestDayWaits 1 }}s{{ end }}.</p>{{ end }}
 
 <section>
   <h3>Every day of {{ .Year }}</h3>
@@ -275,8 +290,7 @@
 
 {{ with .LongestWait }}
 <h2>Your longest wait</h2>
-<p>On {{ .Start.Format "Mon 2 Jan" }} you checked <b>{{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}</b>
-  {{ .Events }} time{{ if ne .Events 1 }}s{{ end }}{{ if gt .Events 1 }} over {{ .Duration }}{{ end }}.</p>
+<p>On {{ .Start.Format "Mon 2 Jan" }} you waited at <b>{{ if .StopDescription }}{{ .StopDescription }}{{ else }}{{ .StopID }}{{ end }}</b>{{ if gt .Events 1 }} for over {{ .Duration }}{{ end }}.</p>
 {{ end }}
 
 <script>
@@ -364,7 +378,7 @@
         if (d === null) { hideTip(); return; }
         var date = new Date(jan1 + Number(d) * DAY_MS).toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
         var n = counts[d];
-        showText(e.target, date + ' \u00b7 ' + n + ' wait' + (n === 1 ? '' : 's'));
+        showText(e.target, date + ' \u00b7 ' + n + ' time' + (n === 1 ? '' : 's'));
       });
       grid.addEventListener('pointerleave', hideTip);
     }
@@ -393,7 +407,7 @@
     tip.textContent = '';
     var total = 0;
     sel.forEach(function (i) { total += data.stops[i][def.key][j]; });
-    tip.appendChild(el('div', 'head', def.names[j] + ' \u00b7 ' + total + ' waits'));
+    tip.appendChild(el('div', 'head', def.names[j] + ' \u00b7 ' + total + ' time' + (total === 1 ? '' : 's')));
     sel.slice().reverse().forEach(function (i) {
       var n = data.stops[i][def.key][j];
       if (n === 0) { return; }
@@ -459,7 +473,7 @@
           col.appendChild(last);
         });
         if (last) { last.classList.add('top'); }
-        col.setAttribute('aria-label', def.names[j] + ': ' + totals[j] + ' waits');
+        col.setAttribute('aria-label', def.names[j] + ': ' + totals[j] + ' time' + (totals[j] === 1 ? '' : 's'));
         col.onpointerenter = col.onfocus = function () { showTip(col, def, j, sel); };
         col.onpointerleave = col.onblur = hideTip;
       });
@@ -622,3 +636,10 @@
 </body>
 </html>
 {{ end }}
+
+{{ define "spark" }}{{ with . }}{{ $h := . }}{{ $max := .MaxCount }}
+<div class="spark" role="img" aria-label="How everyone compares, from {{ .MinLabel }} to {{ .MaxLabel }}. Yours is highlighted.">
+  <div class="spark-bars">{{ range $i, $b := .Bins }}<i class="{{ if eq $i $h.You }}you{{ else if eq $b.Count 0 }}empty{{ end }}" style="height: {{ percent $b.Count $max }}%" title="{{ $b.Label }}: {{ $b.Count }} user{{ if ne $b.Count 1 }}s{{ end }}{{ if eq $i $h.You }}, including you{{ end }}"></i>{{ end }}<span class="spark-you" style="left: {{ printf "%.1f" .YouPercent }}%" aria-hidden="true"><span>you</span></span></div>
+  <div class="spark-axis" aria-hidden="true"><span>{{ .MinLabel }}</span><span>{{ .MaxLabel }}</span></div>
+</div>
+{{ end }}{{ end }}

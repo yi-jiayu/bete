@@ -233,13 +233,20 @@ func TestRecap_WithRanks(t *testing.T) {
 	r := ComputeRecap([]Wait{
 		{StopID: "A", Start: sgtTime(1, 5, 8, 0), End: sgtTime(1, 5, 8, 0), Events: 1},
 		{StopID: "B", Start: sgtTime(1, 6, 8, 0), End: sgtTime(1, 6, 8, 0), Events: 1},
-	}, 2026) // 2 waits, 2 days, 2 stops
+	}, 2026) // 2 waits, 2 days, 2 stops, 0 refreshes per wait
 	got := r.WithRanks(Distribution{
 		Waits:      []int{1, 2, 3, 4},
 		ActiveDays: []int{2, 2, 2, 2},
 		Stops:      []int{1, 1, 1, 2},
+		Refreshes:  []float64{0, 0.5, 1.5, 2},
 	})
-	assert.Equal(t, Ranks{Waits: 63, ActiveDays: 50, DistinctStops: 13}, got.Ranks)
+	assert.Equal(t, Ranks{Waits: 63, ActiveDays: 50, DistinctStops: 13, Refreshes: 88}, got.Ranks)
+	require.NotNil(t, got.Histograms.Refreshes)
+	assert.Equal(t, 0, got.Histograms.Refreshes.You)
+	require.NotNil(t, got.Histograms.Waits)
+	assert.Equal(t, 1, got.Histograms.Waits.You)
+	assert.Nil(t, got.Histograms.ActiveDays, "everyone used it on the same number of days")
+	assert.Equal(t, Histograms{}, r.Histograms, "the original is unchanged")
 	assert.Equal(t, Ranks{}, r.Ranks, "the original is unchanged")
 	assert.Equal(t, Ranks{}, ComputeRecap(nil, 2026).WithRanks(Distribution{Waits: []int{1}}).Ranks)
 }
@@ -270,4 +277,44 @@ func TestSQLRecapRepository_Distribution(t *testing.T) {
 	assert.ElementsMatch(t, []int{3, 2}, d.Waits)
 	assert.ElementsMatch(t, []int{2, 2}, d.ActiveDays)
 	assert.ElementsMatch(t, []int{2, 1}, d.Stops)
+	// a: 4 checks over 3 waits; b: 2 checks over 2 waits.
+	assert.ElementsMatch(t, []float64{1.0 / 3, 0}, d.Refreshes)
+}
+
+func TestNewHistogram(t *testing.T) {
+	h := newHistogram([]float64{0, 1, 1, 2, 4}, 2, 4)
+	require.NotNil(t, h)
+	assert.Equal(t, "0.0", h.MinLabel)
+	assert.Equal(t, "4.0", h.MaxLabel)
+	var counts []int
+	for _, b := range h.Bins {
+		counts = append(counts, b.Count)
+	}
+	assert.Equal(t, []int{1, 2, 1, 1}, counts, "the maximum falls in the last bin")
+	assert.Equal(t, 2, h.You)
+	assert.Equal(t, 2, h.MaxCount())
+	assert.Equal(t, 62.5, h.YouPercent())
+	assert.Equal(t, HistogramBin{Label: "3.0–4.0", Count: 1}, h.Bins[3])
+
+	assert.Nil(t, newHistogram(nil, 0, 4))
+	assert.Nil(t, newHistogram([]float64{1, 1}, 1, 4), "nothing to show when everyone is the same")
+}
+
+func TestNewIntHistogram(t *testing.T) {
+	// 1 to 10 in at most 4 bins needs 3 numbers per bin: 1-3, 4-6, 7-9, 10.
+	h := newIntHistogram([]int{1, 2, 3, 3, 5, 9, 10}, 5, 4)
+	require.NotNil(t, h)
+	assert.Equal(t, "1", h.MinLabel)
+	assert.Equal(t, "10", h.MaxLabel)
+	assert.Equal(t, []HistogramBin{{"1–3", 4}, {"4–6", 1}, {"7–9", 1}, {"10", 1}}, h.Bins)
+	assert.Equal(t, 1, h.You)
+
+	// A small range gets one bin per number.
+	h = newIntHistogram([]int{1, 2, 3}, 3, 20)
+	require.NotNil(t, h)
+	assert.Equal(t, []HistogramBin{{"1", 1}, {"2", 1}, {"3", 1}}, h.Bins)
+	assert.Equal(t, 2, h.You)
+
+	assert.Nil(t, newIntHistogram(nil, 0, 4))
+	assert.Nil(t, newIntHistogram([]int{2, 2}, 2, 4))
 }

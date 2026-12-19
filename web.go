@@ -27,6 +27,11 @@ func (w Wait) Duration() time.Duration {
 	return w.End.Sub(w.Start).Round(time.Second)
 }
 
+// Refreshes is how many times the user checked the stop again after the first check.
+func (w Wait) Refreshes() int {
+	return w.Events - 1
+}
+
 // RecapWeb serves each user their own yearly recap. Who the user is comes only from
 // the session cookie, which is issued by whichever LoginMethod is configured.
 type RecapWeb struct {

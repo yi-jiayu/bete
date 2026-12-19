@@ -3,7 +3,9 @@ package bete
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/pkg/errors"
@@ -114,13 +116,14 @@ grouped as (
     from marked
 ),
 waits as (
-    select user_id, stop_id, min(ts) as start_ts
+    select user_id, stop_id, min(ts) as start_ts, count(*) as checks
     from grouped
     group by user_id, stop_id, wait_id
 )
 select count(*),
        count(distinct (start_ts at time zone 'Asia/Singapore')::date),
-       count(distinct stop_id)
+       count(distinct stop_id),
+       sum(checks)
 from waits
 group by user_id`
 
@@ -132,13 +135,14 @@ func (r SQLRecapRepository) Distribution(ctx context.Context, from, to time.Time
 	defer rows.Close()
 	var d Distribution
 	for rows.Next() {
-		var waits, days, stops int
-		if err := rows.Scan(&waits, &days, &stops); err != nil {
+		var waits, days, stops, checks int
+		if err := rows.Scan(&waits, &days, &stops, &checks); err != nil {
 			return d, errors.Wrap(err, "error scanning distribution")
 		}
 		d.Waits = append(d.Waits, waits)
 		d.ActiveDays = append(d.ActiveDays, days)
 		d.Stops = append(d.Stops, stops)
+		d.Refreshes = append(d.Refreshes, avgRefreshes(checks, waits))
 	}
 	if err := rows.Err(); err != nil {
 		return d, errors.Wrap(err, "error iterating distribution")
@@ -151,11 +155,18 @@ type Distribution struct {
 	Waits      []int
 	ActiveDays []int
 	Stops      []int
+	// Refreshes is each user's average number of refreshes per wait.
+	Refreshes []float64
+}
+
+// avgRefreshes is the average number of checks after the first, per wait.
+func avgRefreshes(checks, waits int) float64 {
+	return float64(checks-waits) / float64(waits)
 }
 
 // topPercent is how far up the ranking v is, as the smallest whole percentage of values it is in the top
 // of, counting half of the values equal to it as above it. v is expected to be one of the values.
-func topPercent(values []int, v int) Rank {
+func topPercent[T int | float64](values []T, v T) Rank {
 	n := len(values)
 	if n == 0 {
 		return 0
@@ -197,6 +208,7 @@ type Ranks struct {
 	Waits         Rank
 	ActiveDays    Rank
 	DistinctStops Rank
+	Refreshes     Rank
 }
 
 // WithRanks returns the recap with its ranks filled in from d.
@@ -208,8 +220,107 @@ func (r Recap) WithRanks(d Distribution) Recap {
 		Waits:         topPercent(d.Waits, r.Waits),
 		ActiveDays:    topPercent(d.ActiveDays, r.ActiveDays),
 		DistinctStops: topPercent(d.Stops, r.DistinctStops),
+		Refreshes:     topPercent(d.Refreshes, r.AvgRefreshesPerWait),
+	}
+	r.Histograms = Histograms{
+		Waits:         newIntHistogram(d.Waits, r.Waits, histogramBins),
+		ActiveDays:    newIntHistogram(d.ActiveDays, r.ActiveDays, histogramBins),
+		DistinctStops: newIntHistogram(d.Stops, r.DistinctStops, histogramBins),
+		Refreshes:     newHistogram(d.Refreshes, r.AvgRefreshesPerWait, histogramBins),
 	}
 	return r
+}
+
+// histogramBins is the most bars a recap histogram has.
+const histogramBins = 20
+
+// Histograms show how everyone with a recap is spread out on each headline number. Each is nil if there
+// is nothing to draw.
+type Histograms struct {
+	Waits         *Histogram
+	ActiveDays    *Histogram
+	DistinctStops *Histogram
+	Refreshes     *Histogram
+}
+
+// Histogram counts values in equal-width bins, and marks the bin a user's own value is in.
+type Histogram struct {
+	// MinLabel and MaxLabel are the smallest and largest values, formatted.
+	MinLabel, MaxLabel string
+	Bins               []HistogramBin
+	// You is the index of the bin with the user's own value.
+	You int
+}
+
+// HistogramBin counts the values in a range, described by Label.
+type HistogramBin struct {
+	Label string
+	Count int
+}
+
+// MaxCount is the count of the fullest bin.
+func (h Histogram) MaxCount() int {
+	var m int
+	for _, b := range h.Bins {
+		m = max(m, b.Count)
+	}
+	return m
+}
+
+// YouPercent is how far across the histogram the middle of the user's bin is, as a percentage.
+func (h Histogram) YouPercent() float64 {
+	return (float64(h.You) + 0.5) * 100 / float64(len(h.Bins))
+}
+
+// newHistogram returns a histogram of values in n bins from the smallest value to the largest, with v
+// marked, or nil if the values are all the same. Values are labelled to one decimal place.
+func newHistogram(values []float64, v float64, n int) *Histogram {
+	if len(values) == 0 {
+		return nil
+	}
+	lo, hi := slices.Min(values), slices.Max(values)
+	if lo == hi {
+		return nil
+	}
+	width := (hi - lo) / float64(n)
+	bin := func(x float64) int {
+		return max(0, min(n-1, int((x-lo)/width)))
+	}
+	h := &Histogram{MinLabel: fmt.Sprintf("%.1f", lo), MaxLabel: fmt.Sprintf("%.1f", hi), Bins: make([]HistogramBin, n), You: bin(v)}
+	for i := range h.Bins {
+		h.Bins[i].Label = fmt.Sprintf("%.1f–%.1f", lo+float64(i)*width, lo+float64(i+1)*width)
+	}
+	for _, x := range values {
+		h.Bins[bin(x)].Count++
+	}
+	return h
+}
+
+// newIntHistogram is like newHistogram for whole numbers: every bin covers the same number of whole
+// numbers, so there may be fewer than n bins.
+func newIntHistogram(values []int, v int, n int) *Histogram {
+	if len(values) == 0 {
+		return nil
+	}
+	lo, hi := slices.Min(values), slices.Max(values)
+	if lo == hi {
+		return nil
+	}
+	width := (hi - lo + n) / n // ceil((hi-lo+1)/n)
+	bins := (hi-lo)/width + 1
+	h := &Histogram{MinLabel: strconv.Itoa(lo), MaxLabel: strconv.Itoa(hi), Bins: make([]HistogramBin, bins), You: (v - lo) / width}
+	for i := range h.Bins {
+		first, last := lo+i*width, min(hi, lo+(i+1)*width-1)
+		if first == last {
+			h.Bins[i].Label = strconv.Itoa(first)
+		} else {
+			h.Bins[i].Label = fmt.Sprintf("%d–%d", first, last)
+		}
+	}
+	for _, x := range values {
+		h.Bins[(x-lo)/width].Count++
+	}
+	return h
 }
 
 // StopCount is how often a user waited at a stop, and when.
@@ -256,6 +367,8 @@ type Recap struct {
 
 	// Ranks is zero unless WithRanks was called.
 	Ranks Ranks
+	// Histograms is zero unless WithRanks was called.
+	Histograms Histograms
 
 	ByMonth   [12]int
 	ByHour    [24]int
@@ -335,7 +448,7 @@ func ComputeRecap(waits []Wait, year int) Recap {
 		}
 	}
 
-	r.AvgRefreshesPerWait = float64(r.Checks-r.Waits) / float64(r.Waits)
+	r.AvgRefreshesPerWait = avgRefreshes(r.Checks, r.Waits)
 	r.DistinctStops = len(stops)
 	r.FirstSeen = r.FirstSeen.In(sgt)
 	r.LastSeen = r.LastSeen.In(sgt)

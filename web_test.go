@@ -144,10 +144,10 @@ func TestRecapWeb_ShowsOnlyTheSessionsUser(t *testing.T) {
 	assert.Contains(t, body, "Your 2026 on Bus Eta Bot")
 	assert.Contains(t, body, "top 50% of all users")
 	assert.Contains(t, body, `id="story"`)
-	assert.Contains(t, body, "Your most-waited stop")
+	assert.Contains(t, body, "Your most frequented stop")
 	assert.Contains(t, body, `style="width: 100%"`, "the top stop's bar is full width")
 	assert.Contains(t, body, `"days":[`)
-	assert.Contains(t, body, "But your longest took 3 checks")
+	assert.Contains(t, body, "you refreshed 2 times!")
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 }
 
