@@ -3,6 +3,7 @@ package bete
 import (
 	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -51,13 +52,6 @@ func ParseUserIDs(s string) (map[int64]bool, error) {
 	return ids, nil
 }
 
-// isForbidden is whether Telegram refused to let the bot message the user, e.g.
-// because they blocked it or have never started a chat with it.
-func isForbidden(err error) bool {
-	res, ok := err.(ted.Response)
-	return ok && res.ErrorCode == 403
-}
-
 // maybeNudgeRecap sends the user a one-time message about their recap, if
 // they're due one: it's the right time of year, they used the bot enough, and
 // they haven't been told already. It is meant to be called once the reply to
@@ -92,13 +86,13 @@ func (b Bete) maybeNudgeRecap(ctx context.Context, userID int64) {
 		return
 	}
 	if _, err := b.Telegram.Do(RecapNoticeMessage(userID, year, b.RecapURL)); err != nil {
+		log.Printf("user %d not nudged about %s: %s", userID, notice, redact(err))
 		if err := b.Notices.Unclaim(ctx, userID, notice); err != nil {
 			captureError(ctx, err)
 		}
-		if !isForbidden(err) {
-			captureError(ctx, err)
-		}
+		return
 	}
+	log.Printf("user %d nudged about %s", userID, notice)
 }
 
 // BlastResult counts what happened to each user in a blast.
