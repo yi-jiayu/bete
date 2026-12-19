@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// privacyMessage is the privacy policy that /privacy sends, in Telegram's HTML subset (b, i, a, code and pre; no
-// block elements, so line breaks are literal). It must stay true to what the bot stores: favourites, user_activity
+// privacyMessage is the privacy policy that /privacy sends and the /privacy page shows, in Telegram's HTML subset
+// (b, i, a, code and pre; no block elements, so line breaks are literal, and the page keeps them with pre-line). It must stay true to what the bot stores: favourites, user_activity
 // and logUpdate.
 //
 //go:embed messages/privacy.html

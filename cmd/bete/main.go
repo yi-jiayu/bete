@@ -143,6 +143,7 @@ func main() {
 		)
 	}
 	public.Handle("/{$}", instrumentWeb("/"))
+	public.Handle("/privacy", instrumentWeb("/privacy"))
 	mydataHandler := instrumentWeb("/mydata")
 	public.Handle("/mydata", mydataHandler)
 	public.Handle("/mydata/", mydataHandler)

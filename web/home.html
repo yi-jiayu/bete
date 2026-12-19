@@ -17,6 +17,8 @@
   form.delete button { color: var(--danger); }
   form.delete label { display: block; margin: .5rem 0; }
   form.logout { margin-top: 3rem; }
+  .policy { white-space: pre-line; }
+  footer { margin-top: 3rem; }
 </style>
 </head>
 <body>
@@ -48,6 +50,14 @@
 <p>Log in to see your recap, or to download or delete your data.</p>
 {{ .Form }}
 {{ end }}
+<footer class="muted"><a href="/privacy">Privacy policy</a></footer>
+</body>
+</html>
+{{ end }}
+
+{{ define "privacy" }}{{ template "home-head" }}
+<div class="policy">{{ . }}</div>
+<p><a href="/">Back to the home page</a></p>
 </body>
 </html>
 {{ end }}

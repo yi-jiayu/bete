@@ -20,7 +20,7 @@ The `/recap` login uses Telegram's OpenID Connect flow, and its client ID is the
 `https://bete.jiayu.io` under **Allowed URLs**. The site must not send
 `Cross-Origin-Opener-Policy: same-origin`, because the login popup needs cross-window messaging.
 
-The privacy policy is the bot's `/privacy` reply (`messages/privacy.html`, embedded at build time), which links to the home page
+The privacy policy is the bot's `/privacy` reply (`messages/privacy.html`, embedded at build time, and also served at `/privacy`), which links to the home page
 for downloading or deleting data. For the **Privacy Policy** button on the bot's profile to open it, `privacy` must be
 in the bot's command list (BotFather `/setcommands`, which replaces the whole list, so include the existing commands)
 and the bot must have no privacy policy URL set. Otherwise Telegram shows its standard bot privacy policy.
@@ -116,6 +116,7 @@ Afterwards, `select version, dirty from schema_migrations` should show the newes
 
 * `https://bete.jiayu.io/recap` returns 200 and shows the Telegram login button.
 * Logging in shows your own recap.
+* `/privacy` returns 200 and shows the privacy policy.
 * Port 8080 isn't reachable from outside the host.
 * `https://bete.jiayu.io/metrics` returns 404, and `curl localhost:9091/metrics` on the host returns metrics.
 * `curl -s localhost:2020/metrics | grep caddy_http_requests_total` on the host shows request counts.

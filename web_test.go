@@ -283,6 +283,19 @@ func TestWeb_Home(t *testing.T) {
 	})
 }
 
+func TestWeb_Privacy(t *testing.T) {
+	_, mux := newTestWebWithData(&fakeUserData{})
+
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/privacy", nil))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), stringPrivacyMessage, "the page shows the bot's policy unescaped")
+
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	assert.Contains(t, w.Body.String(), `href="/privacy"`, "the home page links to it")
+}
+
 func TestWeb_LoginReturnsToHomePage(t *testing.T) {
 	_, mux := newTestWeb(fakeLogin{id: 42}, &fakeRecaps{})
 	r := httptest.NewRequest("POST", "/recap/login", nil)

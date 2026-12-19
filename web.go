@@ -60,6 +60,7 @@ type Web struct {
 
 func (h Web) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", h.handleHome)
+	mux.HandleFunc("GET /privacy", h.handlePrivacy)
 	mux.HandleFunc("GET /mydata", h.handleExport)
 	mux.HandleFunc("POST /mydata/delete", h.handleDelete)
 	mux.HandleFunc("GET /recap", h.handlePage("recap"))
@@ -162,6 +163,11 @@ func (h Web) handleHome(w http.ResponseWriter, r *http.Request) {
 		data.Form = form
 	}
 	h.render(w, http.StatusOK, "home", data)
+}
+
+// handlePrivacy shows the same privacy policy that the bot's /privacy command sends.
+func (h Web) handlePrivacy(w http.ResponseWriter, r *http.Request) {
+	h.render(w, http.StatusOK, "privacy", template.HTML(stringPrivacyMessage))
 }
 
 // handleExport sends the signed-in user everything stored about them as a JSON file.
